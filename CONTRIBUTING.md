@@ -12,7 +12,7 @@
 python3 -B Scripts/check-layers.py && python3 -B Scripts/test-layers.py
 ```
 
-`swift-ci` runs the exact pinned quality checks (swift-format, SwiftLint, `deadwood`, `dolly`, `arcleak`, `fcheck`, `modeler`, and `quality.discipline`) plus the test suite.
+`swift-ci` runs the exact pinned quality checks (swift-format, SwiftLint, `deadwood`, `dolly`, `arcleak`, `arcleak obligations`, `fcheck`, and `quality.discipline`) plus the test suite.
 
 ## Style and structure
 

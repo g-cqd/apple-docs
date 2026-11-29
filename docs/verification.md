@@ -153,5 +153,5 @@ succeeding ones, which fails under `swift test -c release` with the affected pat
 ## Other gates
 
 `Scripts/dependency-audit.sh` (declared vs imported target dependencies), `Scripts/check-layers.py` (ADR-0001
-layering), the swift-ci quality suite (swift-format, SwiftLint, discipline, deadwood, dolly, arcleak, fcheck,
-modeler), and nightly mutation testing with litmus over Core, Output, Storage, and Search.
+layering), the swift-ci quality suite (swift-format, SwiftLint, discipline, deadwood, dolly, arcleak, arcleak
+obligations, fcheck), and nightly mutation testing with litmus over Core, Output, Storage, and Search.

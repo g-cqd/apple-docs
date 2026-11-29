@@ -2,15 +2,15 @@
   "tools": [
     {
       "name": "arcleak",
-      "version": "0.17.10",
+      "version": "0.18.0",
       "archives": {
         "macos-arm64": {
           "url": "https://github.com/g-cqd/arcleak/releases/download/v{version}/arcleak-{version}-macos-arm64.tar.gz",
-          "sha256": "c704c464e45f93384bcf739cde6db044f4d20082e43bb92bac0a732cbf438f03"
+          "sha256": "e30e113b3c510866a6f724339abc5f509510962ce572a4ce35a0206c0d06e208"
         },
         "linux-x86_64": {
           "url": "https://github.com/g-cqd/arcleak/releases/download/v{version}/arcleak-{version}-linux-x86_64.tar.gz",
-          "sha256": "1df960f4966322757bf7eea3422d6bf98c94f429bfdc0bb93aaa03fbeb44c028"
+          "sha256": "c7001b941149ec3b8af7dcfd5367c214807375da971cf8ba27dad6df190125b0"
         }
       },
       "binary": "arcleak-{version}-{platform}/arcleak",
@@ -23,16 +23,38 @@
       ]
     },
     {
+      "name": "arcleak-obligations",
+      "version": "0.18.0",
+      "archives": {
+        "macos-arm64": {
+          "url": "https://github.com/g-cqd/arcleak/releases/download/v{version}/arcleak-{version}-macos-arm64.tar.gz",
+          "sha256": "e30e113b3c510866a6f724339abc5f509510962ce572a4ce35a0206c0d06e208"
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/g-cqd/arcleak/releases/download/v{version}/arcleak-{version}-linux-x86_64.tar.gz",
+          "sha256": "c7001b941149ec3b8af7dcfd5367c214807375da971cf8ba27dad6df190125b0"
+        }
+      },
+      "binary": "arcleak-{version}-{platform}/arcleak",
+      "arguments": [
+        "obligations",
+        "--strict",
+        "--no-cache",
+        "--relative-to",
+        "."
+      ]
+    },
+    {
       "name": "deadwood",
-      "version": "0.16.4",
+      "version": "0.16.6",
       "archives": {
         "macos-arm64": {
           "url": "https://github.com/g-cqd/deadwood/releases/download/v{version}/deadwood-{version}-macos-arm64.tar.gz",
-          "sha256": "7dce2c4af747d681d8113789abbb8b8ceb4d34fd36f01a6603808dbde2ee924a"
+          "sha256": "5e9ee794564df6ab5740734809d2571fc79919aa653a165ba6b9907ca1484a38"
         },
         "linux-x86_64": {
           "url": "https://github.com/g-cqd/deadwood/releases/download/v{version}/deadwood-{version}-linux-x86_64.tar.gz",
-          "sha256": "b164e9d9deb1cfe65415068bbaddb53b3fbab987046555e8d7fc20c5e8ee1b0d"
+          "sha256": "cb5631fa02028658cfe14ce51e12e21948b0dc816431c1e302d10e67cd602ba2"
         }
       },
       "binary": "deadwood-{version}-{platform}/deadwood",
@@ -46,15 +68,15 @@
     },
     {
       "name": "dolly",
-      "version": "0.14.8",
+      "version": "0.14.10",
       "archives": {
         "macos-arm64": {
           "url": "https://github.com/g-cqd/dolly/releases/download/v{version}/dolly-{version}-macos-arm64.tar.gz",
-          "sha256": "323161150e723f7f5b65737a2382e0089ce0216527c51286c595e96700444c90"
+          "sha256": "a0f2bdeb7d453664b1fbb52a6bb2657265933f204f05ab58c535a0d8270dfb13"
         },
         "linux-x86_64": {
           "url": "https://github.com/g-cqd/dolly/releases/download/v{version}/dolly-{version}-linux-x86_64.tar.gz",
-          "sha256": "c8907b5a7d8c49e7c35dc7d8bfd61b859cca2abfd6eee957f5b8abea228bb149"
+          "sha256": "82627159b7e0680730589d0a61b08c01da1bfd5ef1a564648d30ae895ed5d07b"
         }
       },
       "binary": "dolly-{version}-{platform}/dolly",
@@ -68,40 +90,18 @@
     },
     {
       "name": "fcheck",
-      "version": "0.4.10",
+      "version": "0.5.0",
       "archives": {
         "macos-arm64": {
           "url": "https://github.com/g-cqd/fcheck/releases/download/v{version}/fcheck-{version}-macos-arm64.tar.gz",
-          "sha256": "cd61d7c35460936f76143ae56feafdef9c77c6f32ea5e7ee8e823d8c25fd232d"
+          "sha256": "c2c1d7fb3e9a776d42e6e73790eaa7c6ce0c09e59b35fb4d612919476e3a4a65"
         },
         "linux-x86_64": {
           "url": "https://github.com/g-cqd/fcheck/releases/download/v{version}/fcheck-{version}-linux-x86_64.tar.gz",
-          "sha256": "f3fac172f43f27efbde3dc65f246f6ffee3fe271eef46c8316ef1059e8811be9"
+          "sha256": "1720248eaf68aef5082f18c75edda6a13abcf17d0e2f2c056fcd08449ab25bf7"
         }
       },
       "binary": "fcheck-{version}-{platform}/fcheck",
-      "arguments": [
-        "analyze",
-        "--strict",
-        "--no-cache",
-        "--relative-to",
-        "."
-      ]
-    },
-    {
-      "name": "modeler",
-      "version": "0.4.9",
-      "archives": {
-        "macos-arm64": {
-          "url": "https://github.com/g-cqd/modeler/releases/download/v{version}/modeler-{version}-macos-arm64.tar.gz",
-          "sha256": "9f98050d00555951bec9a9db1ffa3e466fc67ea2bf4fd9dd87f3658d097cbba8"
-        },
-        "linux-x86_64": {
-          "url": "https://github.com/g-cqd/modeler/releases/download/v{version}/modeler-{version}-linux-x86_64.tar.gz",
-          "sha256": "174d567b55d47aebf3bbd354e33b3e25f7731130062c7c707a07d822d783afb8"
-        }
-      },
-      "binary": "modeler-{version}-{platform}/modeler",
       "arguments": [
         "check",
         "--strict",
@@ -112,11 +112,11 @@
     },
     {
       "name": "litmus",
-      "version": "0.4.11",
+      "version": "1.3.8",
       "archives": {
         "macos-arm64": {
           "url": "https://github.com/g-cqd/litmus/releases/download/v{version}/litmus-{version}-macos-arm64.tar.gz",
-          "sha256": "4823be8687be31c79bb5fb80265764920065e0f6013c2a936aa9f53d3c6fabec"
+          "sha256": "18039581b25fdb213ced26926ffb061301b1568fda22b3c5b50ed592a9a4b2b9"
         }
       },
       "binary": "litmus-{version}-{platform}/litmus",

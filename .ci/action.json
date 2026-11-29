@@ -26,8 +26,8 @@
       "deadwood",
       "dolly",
       "arcleak",
-      "fcheck",
-      "modeler"
+      "arcleak-obligations",
+      "fcheck"
     ],
     "include": [
       "/Package.swift",

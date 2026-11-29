@@ -76,6 +76,6 @@ All dependencies are restricted to pinned revisions / minor ranges from `Aemi-St
 
 ## Consequences
 
-- Every PR builds and tests on both Linux and macOS via `g-cqd/swift-ci`, with `deadwood`, `dolly`, `arcleak`, `fcheck`, `modeler`, `swift-format`, and strict `SwiftLint`.
+- Every PR builds and tests on both Linux and macOS via `g-cqd/swift-ci`, with `deadwood`, `dolly`, `arcleak` (and `arcleak obligations`), `fcheck`, `swift-format`, and strict `SwiftLint`.
 - Deployment floor on macOS is **15.6** (matching `g-cqd/HTTP`'s floor), with Swift **6.4.2**.
 - `CSQLite` links the OS-provided `libsqlite3` (`libsqlite3-dev` on Ubuntu, SDK `libsqlite3.tbd` on macOS), avoiding Homebrew deployment-target mismatches.
