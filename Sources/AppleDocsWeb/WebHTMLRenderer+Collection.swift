@@ -56,20 +56,21 @@ extension WebHTMLRenderer {
             )
         }
         if showList {
+            var listParts: [String] = []
             if loaded.hasJumpNav {
                 let navLinks = loaded.groups.filter { $0.entries.count >= loaded.jumpNavMinCount }
                     .map { group in
                         "<a href=\"#\(escapeHTML(group.id))\">\(escapeHTML(group.label)) <span class=\"group-count\">(\(group.entries.count))</span></a>"
                     }
                 if !navLinks.isEmpty {
-                    parts.append(
+                    listParts.append(
                         "<nav class=\"scope-jump-nav\" aria-label=\"Jump to section\">\(navLinks.joined(separator: "\n"))</nav>"
                     )
                 }
             }
+            listParts.append(loaded.groups.map(renderScopeSection).joined(separator: "\n"))
             parts.append("<div id=\"collection-controls\"></div>")
-            let sections = loaded.groups.map(renderScopeSection).joined(separator: "\n")
-            parts.append("<div id=\"list-container\">\n\(sections)\n</div>")
+            parts.append("<div id=\"list-container\">\n\(listParts.joined(separator: "\n"))\n</div>")
         }
         if let treeSrc = loaded.treeSrc {
             let hidden = showList ? " class=\"hidden\"" : ""
@@ -106,14 +107,15 @@ extension WebHTMLRenderer {
         let items = group.entries.map { entry -> String in
             let href = escapeHTML(WebDocPath.href(entry.key))
             let title = escapeHTML(entry.title)
+            let filterKind = escapeHTML(entry.roleHeading ?? group.label)
             let metaText = entry.meta ?? entry.roleHeading
-            let meta = metaText.map { " <span class=\"doc-meta-inline\">\(escapeHTML($0))</span>" } ?? ""
+            let meta = metaText.map { " <span class=\"doc-item-meta\">\(escapeHTML($0))</span>" } ?? ""
             var badges = ""
             if entry.isDeprecated { badges += " <span class=\"badge badge-deprecated\">Deprecated</span>" }
             if entry.isBeta { badges += " <span class=\"badge badge-beta\">Beta</span>" }
             let depAttr = entry.isDeprecated ? " data-deprecated=\"true\"" : ""
             return
-                "<li data-filter-kind=\"\(label)\"\(depAttr)><a href=\"\(href)\">\(title)</a>\(meta)\(badges)</li>"
+                "<li data-filter-kind=\"\(filterKind)\"\(depAttr)><a href=\"\(href)\">\(title)</a>\(meta)\(badges)</li>"
         }
         return """
             <section id="\(escapeHTML(group.id))" class="role-group" data-filter-kind="\(label)">

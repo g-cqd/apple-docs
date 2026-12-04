@@ -208,6 +208,9 @@ struct WebBunParityTests {
 
         let symIndex = try AemiJSON.parse((await get(responder, "/api/symbols/index.json")).body).root
         #expect(symIndex["count"].int == 1)
+        #expect(symIndex["symbols"][index: 0]["categories"][index: 0].string == "multicolor")
+        #expect(symIndex["symbols"][index: 0]["keywords"][index: 0].string == "favorite")
+        #expect(symIndex["symbols"][index: 0]["bitmapOnly"].bool == false)
 
         let faces = await get(responder, "/api/fonts/faces.css")
         #expect(faces.head.status == .ok)

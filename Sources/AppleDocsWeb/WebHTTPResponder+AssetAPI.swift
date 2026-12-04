@@ -40,25 +40,45 @@ extension WebHTTPResponder {
         let payload = try await reader.withConnection { conn -> String in
             let rows = try conn.query(
                 """
-                SELECT name, scope, categories_json, keywords_json, aliases_json, availability_json, order_index
-                FROM sf_symbols ORDER BY scope, COALESCE(order_index, 999999), name
+                SELECT name, scope, categories_json, keywords_json, bitmap_only, render_unsupported,
+                       codepoint, bundle_version
+                FROM sf_symbols
+                ORDER BY CASE scope WHEN 'public' THEN 0 ELSE 1 END, COALESCE(order_index, 999999), name
                 """
             )
             let symbols: [JSONValue] = try rows.map { row in
-                var obj: OrderedDictionary<String, JSONValue> = [
+                let categories = Self.parseJSONStringArray(try row.optionalText(at: 2))
+                let keywords = Self.parseJSONStringArray(try row.optionalText(at: 3))
+                let bitmapOnly = (try? row.integer(at: 4)) == 1
+                let renderUnsupported = (try? row.integer(at: 5)) == 1
+                let codepoint = try row.optionalInteger(at: 6)
+                let version = try row.optionalText(at: 7)
+                return .object([
                     "name": .string(try row.text(at: 0)),
                     "scope": .string(try row.text(at: 1)),
-                    "categories_json": .string(try row.optionalText(at: 2) ?? "[]"),
-                    "keywords_json": .string(try row.optionalText(at: 3) ?? "[]"),
-                    "aliases_json": .string(try row.optionalText(at: 4) ?? "[]"),
-                    "availability_json": (try row.optionalText(at: 5)).map(JSONValue.string) ?? .null
-                ]
-                if let order = try row.optionalInteger(at: 6) { obj["order_index"] = .int(order) }
-                return .object(obj)
+                    "categories": .array(categories.map(JSONValue.string)),
+                    "keywords": .array(keywords.map(JSONValue.string)),
+                    "bitmapOnly": .bool(bitmapOnly),
+                    "renderUnsupported": .bool(renderUnsupported),
+                    "codepoint": codepoint.map(JSONValue.int) ?? .null,
+                    "codepointVersion": version.map(JSONValue.string) ?? .null
+                ])
             }
             return JavaScriptJSON.stringify(.object(["count": .int(Int64(symbols.count)), "symbols": .array(symbols)]))
         }
-        return .json(Array(payload.utf8), status: .ok)
+        return response(
+            Array(payload.utf8),
+            contentType: "application/json; charset=utf-8",
+            extraHeaders: [(.cacheControl, "public, max-age=3600")]
+        )
+    }
+
+    private static func parseJSONStringArray(_ raw: String?) -> [String] {
+        guard let raw, !raw.isEmpty, raw != "[]",
+            let root = try? AemiJSON.parse(Array(raw.utf8)).root,
+            let arr = root.array
+        else { return [] }
+        return arr.compactMap(\.string)
     }
 
     private func handleAPISymbolItem(path: String, query: [String: String]) async -> ServerResponse {

@@ -225,7 +225,7 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         }
         if headers[.contentSecurityPolicy] == nil {
             _ = headers.setValue(
-                "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+                "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
                 for: .contentSecurityPolicy
             )
         }
