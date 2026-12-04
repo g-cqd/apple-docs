@@ -32,23 +32,23 @@ let package = Package(
         .library(name: "AppleDocsWeb", targets: ["AppleDocsWeb"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "9f8d1a3eafed0ad23919b9c68d33606632ce0659"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "fb4478051725c95614e76b15ac11e9a5c6a502a3"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "807efc6822ac7bf332c98799e442f804ece911df"),
-        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "3b20d77581083c6996b28663bae4c0d341cc1b2f"),
-        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "1e6b46932f423e8e9ccbb1a7de297005ead746b8"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "71cf7b516a0329198330863e9cf958996f2e9d3a"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "a54d6a92adf937920189c80fd382e63b4ca5ece6"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "1b21cfa289c4fc36e19cb4571c44c06a12c58974"),
+        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "e68e2935f3986652cf2a30b7e81052a96dbc5e2d"),
+        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "a1584583cc4ce1a7237b11702edd25d6a89e7340"),
         .package(
             url: "https://github.com/g-cqd/AemiMarkdown.git",
-            revision: "7310d84c3e05708940d5954888b26eb24b9e6a82"
+            revision: "b9da709d456e1a25c88485dfa6c4f7494fb4101f"
         ),
-        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "1b58215ac7266f8c847065f0cb63ab1cc75b3bc9"),
-        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "2daa7f8c91cd9aada423ae6c62cde19fcf9d6795"),
+        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "b610848ff040816e52dc5ec4cede4ed4bef3c28b"),
+        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "7b09ee57c68fb146a3d673c73bcd05a8d40e1491"),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "d8985c489aa19e285214d032ef98855b6b95f30b"
+            revision: "01123aa22952f8e4fdcf28a1563670ce8c1d2ac3"
         ),
-        .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "1c0819f41013f3e09aa87a90b3076d14a2525085"),
-        .package(url: "https://github.com/g-cqd/HTTP.git", revision: "2990fb7e558bc15ccf617f4eab49be0aa9babee9"),
+        .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "bec528fc4f7e78646e66e5b80d4446d42a1dda8b"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "d7dc262a9832f0ac7ee2b0f9b71a22798ec3f371"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
@@ -83,7 +83,7 @@ let package = Package(
         ),
         .target(
             name: "AppleDocsStorage",
-            dependencies: ["AppleDocsCore", "CSQLite", .product(name: "HTTPZstd", package: "HTTP")],
+            dependencies: ["AppleDocsCore", "CSQLite", .product(name: "HTTPZstd", package: "AemiHTTP")],
             path: "Sources/AppleDocsStorage",
             exclude: ["Resources"],
             swiftSettings: strictSettings
@@ -128,7 +128,7 @@ let package = Package(
                 .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "AemiRegex", package: "AemiRegex"),
                 .product(name: "OrderedCollections", package: "swift-collections"),
-                .product(name: "HTTPClient", package: "HTTP"), .product(name: "HTTPCore", package: "HTTP"),
+                .product(name: "HTTPClient", package: "AemiHTTP"), .product(name: "HTTPCore", package: "AemiHTTP"),
                 .product(name: "URLBuilder", package: "URLBuilder")
             ],
             path: "Sources/AppleDocsSources",
@@ -139,7 +139,7 @@ let package = Package(
             name: "AppleDocsPipeline",
             dependencies: [
                 "AppleDocsCore", "AppleDocsContent", "AppleDocsSearch", "AppleDocsSources", "AppleDocsStorage",
-                .product(name: "AemiDigest", package: "aemi"),
+                .product(name: "AemiDigest", package: "Aemi"),
                 .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
             ],
@@ -150,7 +150,7 @@ let package = Package(
             name: "AppleDocsSetup",
             dependencies: [
                 "AppleDocsCore", "AppleDocsStorage",
-                .product(name: "AemiDigest", package: "aemi"),
+                .product(name: "AemiDigest", package: "Aemi"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
                 .product(name: "SystemPackage", package: "swift-system")
             ],
@@ -168,7 +168,7 @@ let package = Package(
             dependencies: [
                 "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput",
                 "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsStorage",
-                .product(name: "AemiHTTP", package: "HTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
             ],
             path: "Sources/AppleDocsCommands",
@@ -179,7 +179,7 @@ let package = Package(
             dependencies: [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsOutput", "AppleDocsSearch", "AppleDocsStorage",
                 .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "AemiJSONRPC", package: "AemiJSON"),
-                .product(name: "AemiHTTP", package: "HTTP"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"),
                 .product(name: "AemiMCP", package: "AemiMCP"), .product(name: "AemiMCPHTTP", package: "AemiMCP"),
                 .product(name: "OrderedCollections", package: "swift-collections")
             ],
@@ -192,8 +192,8 @@ let package = Package(
             dependencies: [
                 "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput",
                 "AppleDocsSearch", "AppleDocsStorage",
-                .product(name: "AemiKernel", package: "aemi"),
-                .product(name: "AemiHTTP", package: "HTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "AemiKernel", package: "Aemi"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "OrderedCollections", package: "swift-collections")
             ],
@@ -254,7 +254,7 @@ let package = Package(
             dependencies: [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsMCP", "AppleDocsOutput", "AppleDocsSearch",
                 "AppleDocsStorage",
-                .product(name: "AemiHTTP", package: "HTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "AemiJSONRPC", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
             ],
@@ -292,7 +292,7 @@ let package = Package(
             name: "AppleDocsWebTests",
             dependencies: [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsStorage", "AppleDocsWeb",
-                .product(name: "AemiHTTP", package: "HTTP")
+                .product(name: "AemiHTTP", package: "AemiHTTP")
             ],
             path: "Tests/AppleDocsWebTests",
             swiftSettings: strictSettings

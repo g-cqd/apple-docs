@@ -6,7 +6,10 @@ struct ServeCLIOptions: ParsableArguments {
     @Option(name: .long, help: "Bind host address.") var host = "127.0.0.1"
     @Option(name: .long, help: "TCP listen port.") var port: UInt16?
     @Option(name: .long, help: "Override corpus database path.") var db: String?
-    @Option(name: .long, help: "Requests per minute allowed per client address.") var rateLimit = 300
+    @Option(
+        name: .long,
+        help: "Requests per minute allowed per client address (0 disables per-peer rate limiting)."
+    ) var rateLimit = 300
     @Flag(
         name: .long,
         inversion: .prefixedNo,
@@ -20,7 +23,7 @@ struct ServeCLIOptions: ParsableArguments {
 
     var serverOptions: PlatformHTTPServer.Options {
         PlatformHTTPServer.Options(
-            rateLimitPerMinute: max(1, rateLimit),
+            rateLimitPerMinute: max(0, rateLimit),
             exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host)
         )
     }

@@ -14,10 +14,20 @@ public enum WebHTTPServer: Sendable {
         let responder = WebHTTPResponder(
             databasePath: databasePath,
             resourcesDirectory: resourcesDirectory,
-            site: site ?? WebSiteConfiguration(baseURL: "http://\(host.contains(":") ? "[\(host)]" : host):\(port)")
+            site: site ?? WebSiteConfiguration(baseURL: "http://\(host.contains(":") ? "[\(host)]" : host):\(port)"),
+            maxReaders: 8
         )
         responder.reader.prewarmSemantic()
-        try await PlatformHTTPServer.serve(responder: responder, host: host, port: port, options: options) {
+        var effectiveOptions = options
+        if effectiveOptions.responseCacheBytes == 0 {
+            effectiveOptions.responseCacheBytes = 32 * 1_024 * 1_024
+        }
+        try await PlatformHTTPServer.serve(
+            responder: responder,
+            host: host,
+            port: port,
+            options: effectiveOptions
+        ) {
             await responder.close()
         }
     }
