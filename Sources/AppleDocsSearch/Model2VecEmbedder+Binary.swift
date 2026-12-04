@@ -1,5 +1,6 @@
 import AemiProtobuf
 import AppleDocsCore
+import AppleDocsKernels
 import Foundation
 
 extension Model2VecEmbedder {
@@ -142,12 +143,8 @@ extension Model2VecEmbedder {
         }
     }
 
-    // @dl:accept -- standard 4-byte little-endian decode independent of AppleDocsKernels
     static func readUInt32LE(_ bytes: [UInt8], at offset: Int) -> UInt32 {
-        UInt32(bytes[offset])
-            | (UInt32(bytes[offset + 1]) << 8)
-            | (UInt32(bytes[offset + 2]) << 16)
-            | (UInt32(bytes[offset + 3]) << 24)
+        AppleDocsKernels.readUInt32LE(bytes, at: offset)
     }
 
     static func writeUInt32LE(_ value: UInt32, into bytes: inout [UInt8], at offset: Int) {

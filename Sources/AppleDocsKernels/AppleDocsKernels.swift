@@ -90,12 +90,7 @@ public enum AppleDocsKernels: Sendable {
         backend: Backend = .fastest
     ) -> Double {
         guard dimensions > 0, query.count >= dimensions, packedPayload.count >= dimensions + 4 else { return 0 }
-        // @dl:accept -- independent 4-byte little-endian scale decode inside kernel wrapper
-        let scaleBits =
-            UInt32(packedPayload[dimensions])
-            | (UInt32(packedPayload[dimensions + 1]) << 8)
-            | (UInt32(packedPayload[dimensions + 2]) << 16)
-            | (UInt32(packedPayload[dimensions + 3]) << 24)
+        let scaleBits = Self.readUInt32LE(packedPayload, at: dimensions)
         let scale = Float(bitPattern: scaleBits)
         return query.withUnsafeBufferPointer { qBuf in
             packedPayload.withUnsafeBufferPointer { pBuf in
@@ -154,6 +149,14 @@ public enum AppleDocsKernels: Sendable {
             }
         }
         return out
+    }
+
+    /// Reads an unaligned 32-bit little-endian unsigned integer from `bytes` at `offset`.
+    public static func readUInt32LE(_ bytes: [UInt8], at offset: Int) -> UInt32 {
+        UInt32(bytes[offset])
+            | (UInt32(bytes[offset + 1]) << 8)
+            | (UInt32(bytes[offset + 2]) << 16)
+            | (UInt32(bytes[offset + 3]) << 24)
     }
 
     // swiftlint:disable:next function_parameter_count
