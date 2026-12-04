@@ -32,7 +32,7 @@ extension WebHTTPResponder {
     }
 
     private func handleAPIFontsFacesCSS() async throws -> ServerResponse {
-        let basePrefix = site.baseURL.hasSuffix("/") ? String(site.baseURL.dropLast()) : site.baseURL
+        let basePrefix = site.basePath
         let css = try await reader.withConnection { conn -> String in
             let rows = try conn.query(
                 "SELECT family_id, id, COALESCE(format, '') FROM apple_font_files ORDER BY family_id, file_name"
