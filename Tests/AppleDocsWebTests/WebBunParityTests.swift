@@ -107,6 +107,26 @@ struct WebBunParityTests {
         #expect(mdResp.head.headerFields[.contentType]?.contains("text/markdown") == true)
         #expect(String(decoding: mdResp.body, as: UTF8.self).contains("# NavigationStack"))
 
+        // AemiLexers zero-inline-style syntax highlighting (strict CSP safe)
+        let highlighted = WebCodeHighlighter.renderCodeBlock(
+            #"@MainActor struct Demo: View { let s = "hi" }"#,
+            language: "swift"
+        )
+        #expect(highlighted.contains(#"<pre class="shiki"><code class="language-swift">"#))
+        #expect(highlighted.contains(#"<span class="hl-k">struct</span>"#))
+        #expect(highlighted.contains(#"<span class="hl-s">&quot;hi&quot;</span>"#))
+        #expect(!highlighted.contains("style="))
+
+        // Search worker & Bun interactive client bundles served
+        let worker = await get(responder, "/worker/search-worker.js")
+        #expect(worker.head.status == .ok)
+        for asset in [
+            "style.css", "core.js", "listing.js", "lang-toggle.js", "search-page.js", "symbols-page.js", "fonts-page.js"
+        ] {
+            let resp = await get(responder, "/assets/\(asset)")
+            #expect(resp.head.status == .ok)
+        }
+
         let openSearch = await get(responder, "/opensearch.xml")
         #expect(openSearch.head.status == .ok)
         #expect(String(decoding: openSearch.body, as: UTF8.self).contains("OpenSearchDescription"))

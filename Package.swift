@@ -32,23 +32,23 @@ let package = Package(
         .library(name: "AppleDocsWeb", targets: ["AppleDocsWeb"])
     ],
     dependencies: [
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "71cf7b516a0329198330863e9cf958996f2e9d3a"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "a54d6a92adf937920189c80fd382e63b4ca5ece6"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "4d981a3a289347360dd46ea40ffd29dabf7ac312"),
-        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "e68e2935f3986652cf2a30b7e81052a96dbc5e2d"),
-        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "a1584583cc4ce1a7237b11702edd25d6a89e7340"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "2929dafcee8a1077c5bb1330d23c5083e45d3939"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "e88dd4aa5ab4f968c02c1cca87e366693600ed44"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "02e22bcb823e8c7b279bd5fd6c67a7aecf52fbf0"),
+        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "ce9eab90279e7b561630e535901794a5123a059f"),
+        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "7ff9d311afefc590c560c6895b34bf85751cf3fc"),
         .package(
             url: "https://github.com/g-cqd/AemiMarkdown.git",
-            revision: "b9da709d456e1a25c88485dfa6c4f7494fb4101f"
+            revision: "952bee65378856f43b0f36d25bcab2ed93c08e24"
         ),
-        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "b610848ff040816e52dc5ec4cede4ed4bef3c28b"),
-        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "7b09ee57c68fb146a3d673c73bcd05a8d40e1491"),
+        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "5b12a410000bf4fb35dc033a048f02cffa9f538a"),
+        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "7497d10726640f87583a0ac4896eea3d2e7ace5c"),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "01123aa22952f8e4fdcf28a1563670ce8c1d2ac3"
+            revision: "7008e5e98378fb17365ba87d7a48086b2acf6227"
         ),
-        .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "bec528fc4f7e78646e66e5b80d4446d42a1dda8b"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "18231883b5943787a3c2aaef5618a2ae63a99eb4"),
+        .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "7155e3553aed1b8de17e2e214d32e2122d32f5dd"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "c535082d797021345c2b5ace7af88d3a1b8ac057"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
@@ -192,7 +192,8 @@ let package = Package(
             dependencies: [
                 "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput",
                 "AppleDocsSearch", "AppleDocsStorage",
-                .product(name: "AemiKernel", package: "Aemi"), .product(name: "AemiHTTP", package: "AemiHTTP"),
+                .product(name: "AemiKernel", package: "Aemi"), .product(name: "AemiLexers", package: "Aemi"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"),
                 .product(name: "HTTPDeflate", package: "AemiHTTP"), .product(name: "HTTPZstd", package: "AemiHTTP"),
                 .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "OrderedCollections", package: "swift-collections")

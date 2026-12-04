@@ -26,9 +26,18 @@ private struct WebServeSubcommand: AsyncParsableCommand {
     var resources: String?
 
     func run() async throws {
-        try await WebHTTPServer.serve(
+        let reader = CorpusReaderHandle(
             databasePath: server.resolvedDatabasePath,
             resourcesDirectory: resources,
+            maxReaders: server.resolvedReaders,
+            highMemory: server.highMemory
+        )
+        if server.highMemory {
+            Task { await reader.prewarmCorpusInRAM() }
+            reader.prewarmSemantic()
+        }
+        try await WebHTTPServer.serve(
+            reader: reader,
             site: baseURL.map { WebSiteConfiguration(baseURL: $0) },
             host: server.host,
             port: server.port ?? 3_134,

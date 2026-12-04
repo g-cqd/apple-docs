@@ -14,6 +14,11 @@ final class MCPToolCache: Sendable {
         "search_docs": 100, "read_doc": 200, "browse": 100, "list_frameworks": 16, "list_taxonomy": 16
     ]
 
+    /// High-RAM capacities for dedicated servers (e.g. 64 GiB hosts).
+    static let highMemorySizes: [String: Int] = [
+        "search_docs": 8_192, "read_doc": 16_384, "browse": 4_096, "list_frameworks": 64, "list_taxonomy": 64
+    ]
+
     private struct Entry {
         let value: JSONValue
         let expiresAt: UInt64?

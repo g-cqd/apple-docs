@@ -35,13 +35,15 @@ public final class MCPServerDispatcher: Sendable {
         databasePath: String,
         resourcesDirectory: String? = nil,
         maxReaders: Int = 4,
+        highMemory: Bool = false,
         cacheCapacity: Int = 256,
         maxConcurrentRenders: Int = 4
     ) {
         self.reader = CorpusReaderHandle(
             databasePath: databasePath,
             resourcesDirectory: resourcesDirectory,
-            maxReaders: maxReaders
+            maxReaders: maxReaders,
+            highMemory: highMemory
         )
         self.markdownCache = BoundedLRUCache(capacity: cacheCapacity)
         self.renderPermits = AsyncPermitPool(limit: maxConcurrentRenders)
@@ -49,13 +51,22 @@ public final class MCPServerDispatcher: Sendable {
         self.toolCache =
             ProcessInfo.processInfo.environment["APPLE_DOCS_MCP_CACHE"] == "off"
             ? nil
-            : MCPToolCache(stamp: { stamp.current() }, now: { CorpusStamp.monotonicMilliseconds() })
+            : MCPToolCache(
+                sizes: highMemory ? MCPToolCache.highMemorySizes : MCPToolCache.defaultSizes,
+                stamp: { stamp.current() },
+                now: { CorpusStamp.monotonicMilliseconds() }
+            )
         protocolServer.install(makeProtocolServer())
     }
 
-    /// Starts background warmup of the semantic index (`Model2VecEmbedder` + `ChunkVectorStore`).
-    public func prewarm() {
+    /// Starts background warmup of the semantic index (`Model2VecEmbedder` + `ChunkVectorStore`),
+    /// and when `prewarmCorpus` is `true`, sequentially faults the SQLite corpus pages into OS/SQLite RAM.
+    public func prewarm(prewarmCorpus: Bool = false) {
         reader.prewarmSemantic()
+        if prewarmCorpus {
+            let reader = self.reader
+            Task { await reader.prewarmCorpusInRAM() }
+        }
     }
 
     /// Closes pooled SQLite readers and clears caches cleanly on shutdown.

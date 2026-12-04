@@ -1,0 +1,104 @@
+import AemiKernel
+public import AemiLexers
+import Foundation
+
+/// Fast, zero-inline-style HTML syntax highlighter powered by `AemiLexers` (`g-cqd/Aemi`).
+///
+/// Scans 22 languages in a single pass over UTF-8 bytes and wraps recognized tokens in compact
+/// semantic `<span class="hl-...">` elements styled in `style.css` for both light and dark modes.
+/// Because no inline `style="..."` attributes are emitted, pages remain compatible with strict
+/// `style-src 'self'` Content-Security-Policy (improving on Shiki's inline CSS variable spans).
+public enum WebCodeHighlighter: Sendable {
+    /// Hard cap per block (256 KiB): larger listings fall back to escaped plain text.
+    public static let byteLimit = 256 << 10
+
+    /// Resolves a Markdown fence or DocC `syntax` tag (`"swift"`, `"occ"`, `"objc"`, `"metal"`, etc.)
+    /// to an `AemiLexers.Language`, or `nil` when plain text.
+    public static func language(for raw: String?) -> Language? {
+        guard let raw else { return nil }
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return nil }
+        if let mapped = extraAliases[key] { return mapped }
+        if let byName = Language(name: key), byName != .plain { return byName }
+        let byExt = Language(fileExtension: key)
+        return byExt == .plain ? nil : byExt
+    }
+
+    private static let extraAliases: [String: Language] = [
+        "occ": .objectiveC,
+        "obj-c": .objectiveC,
+        "metal": .cpp,
+        "glsl": .c,
+        "hlsl": .c,
+        "console": .shell,
+        "shellscript": .shell,
+        "terminal": .shell,
+        "xml": .html,
+        "plist": .html,
+        "svg": .html,
+        "jsonc": .json,
+        "json5": .json,
+        "scss": .css,
+        "less": .css,
+        "node": .javascript,
+        "jsx": .javascript,
+        "tsx": .typescript
+    ]
+
+    /// Highlights `code` in `language` into `<pre class="shiki"><code class="language-...">…</code></pre>`.
+    /// Falls back to escaped plain text if the language is unknown or the block exceeds ``byteLimit``.
+    public static func renderCodeBlock(_ code: String, language rawLanguage: String?) -> String {
+        let langTag = (rawLanguage ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cls = langTag.isEmpty ? "" : " class=\"language-\(XMLEscape.escaped(langTag))\""
+        let inner = highlightInnerHTML(code, language: rawLanguage)
+        return "<pre class=\"shiki\"><code\(cls)>\(inner)</code></pre>"
+    }
+
+    /// Returns escaped HTML with `<span class="hl-...">` token spans (no wrapping `<pre><code>`).
+    public static func highlightInnerHTML(_ code: String, language rawLanguage: String?) -> String {
+        let bytes = Array(code.utf8)
+        guard bytes.count <= byteLimit, let lang = language(for: rawLanguage) else {
+            return XMLEscape.escaped(code)
+        }
+        let tokens = SyntaxHighlighter.tokens(utf8: bytes, language: lang)
+        guard !tokens.isEmpty else { return XMLEscape.escaped(code) }
+
+        var out = ""
+        out.reserveCapacity(bytes.count + tokens.count * 24)
+        var pos = 0
+        for token in tokens {
+            let range = token.byteRange
+            guard range.lowerBound >= pos, range.upperBound <= bytes.count, !range.isEmpty,
+                let cssClass = cssClass(for: token.role)
+            else { continue }
+            if range.lowerBound > pos {
+                out += XMLEscape.escaped(String(decoding: bytes[pos ..< range.lowerBound], as: UTF8.self))
+            }
+            out += "<span class=\"\(cssClass)\">"
+            out += XMLEscape.escaped(String(decoding: bytes[range], as: UTF8.self))
+            out += "</span>"
+            pos = range.upperBound
+        }
+        if pos < bytes.count {
+            out += XMLEscape.escaped(String(decoding: bytes[pos...], as: UTF8.self))
+        }
+        return out
+    }
+
+    private static func cssClass(for role: HighlightRole) -> String? {
+        switch role {
+            case .keyword, .keywordFunction, .keywordReturn, .keywordOperator, .declarationOther, .boolean,
+                .constantBuiltin:
+                "hl-k"
+            case .string, .stringSpecial, .regex: "hl-s"
+            case .stringEscape, .escape: "hl-e"
+            case .number, .numberFloat, .constant: "hl-n"
+            case .comment, .commentDocumentation: "hl-c"
+            case .type, .typeBuiltin, .typeParameter, .typeDeclaration, .constructor, .namespace: "hl-t"
+            case .attribute, .label: "hl-a"
+            case .tag: "hl-g"
+            case .property, .propertyBuiltin: "hl-p"
+            default: nil
+        }
+    }
+}

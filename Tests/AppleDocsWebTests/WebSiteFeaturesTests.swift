@@ -18,7 +18,6 @@ struct WebSiteFeaturesTests {
         #expect(response.head.status == .ok)
         #expect(html.contains(#"<link rel="stylesheet" href="/apple-docs/assets/style.css">"#))
         #expect(html.contains(#"<a href="/apple-docs/doc/swiftui/text">Text</a>"#))
-        #expect(html.contains(#"action="/apple-docs/search""#))
         #expect(html.contains(#"data-base="/apple-docs""#))
         #expect(!html.contains(#"href="/doc/"#))
 
@@ -68,12 +67,12 @@ struct WebSiteFeaturesTests {
         )
         #expect(
             html.contains(
-                #"<div class="decl-variant" data-lang="swift"><pre><code class="language-swift">class NSString</code></pre></div>"#
+                #"<div class="decl-variant" data-lang="swift"><pre class="decl-tokens"><code><span class="decl-keyword">class</span> NSString</code></pre></div>"#
             )
         )
         #expect(
             html.contains(
-                #"<div class="decl-variant" data-lang="occ" hidden><pre><code class="language-occ">@interface NSString : NSObject</code></pre></div>"#
+                #"<div class="decl-variant" data-lang="occ" hidden><pre class="decl-tokens"><code><span class="decl-keyword">@interface</span> NSString : NSObject</code></pre></div>"#
             )
         )
     }

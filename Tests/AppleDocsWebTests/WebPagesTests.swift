@@ -19,18 +19,19 @@ struct WebPagesTests {
         let (status, html, _) = await get(responder, "/")
         #expect(status == .ok)
         #expect(html.contains(#"<link rel="stylesheet" href="/assets/style.css">"#))
-        #expect(html.contains(#"<script src="/assets/app.js"></script>"#))
-        #expect(
-            html.contains(#"href="/search""#) && html.contains(#"href="/symbols""#) && html.contains(#"href="/fonts""#)
-        )
-        #expect(html.contains("data-theme-toggle"))
+        #expect(html.contains(#"<script src="/assets/core.js" defer></script>"#))
+        #expect(html.contains(#"<script src="/assets/listing.js" defer></script>"#))
+        #expect(html.contains(#"href="/symbols""#) && html.contains(#"href="/fonts""#))
+        #expect(html.contains(#"class="theme-switcher""#))
         #expect(html.contains(#"href="/doc/swiftui""#))
 
         let (cssStatus, css, cssHeaders) = await get(responder, "/assets/style.css")
         #expect(cssStatus == .ok && cssHeaders[.contentType] == "text/css; charset=utf-8" && css.contains("--accent"))
-        let (jsStatus, js, jsHeaders) = await get(responder, "/assets/app.js")
+        let (jsStatus, js, jsHeaders) = await get(responder, "/assets/core.js")
         #expect(jsStatus == .ok && jsHeaders[.contentType] == "text/javascript; charset=utf-8")
         #expect(js.contains("localStorage"))
+        let (workerStatus, _, workerHeaders) = await get(responder, "/worker/search-worker.js")
+        #expect(workerStatus == .ok && workerHeaders[.contentType] == "text/javascript; charset=utf-8")
         #expect(await get(responder, "/assets/../Package.swift").0 == .notFound)
     }
 
@@ -42,7 +43,7 @@ struct WebPagesTests {
 
         let (status, html, _) = await get(responder, "/search?q=View")
         #expect(status == .ok)
-        #expect(html.contains(#"<a href="/doc/swiftui/view">View</a>"#))
+        #expect(html.contains(#"href="/doc/swiftui/view""#) && html.contains(">View</div>"))
         #expect(html.contains(#"value="View""#))
 
         let (_, hostile, _) = await get(responder, "/search?q=%3Cscript%3Ex%3C%2Fscript%3E")
@@ -68,7 +69,7 @@ struct WebPagesTests {
         #expect(html.contains("<code>body</code>"))
         #expect(html.contains("&lt;b&gt;views&lt;/b&gt;"))
         #expect(html.contains("<li>First item</li>"))
-        #expect(html.contains(#"<pre><code class="language-swift">struct A: View {}</code></pre>"#))
+        #expect(html.contains(#"<pre class="shiki"><code class="language-swift"><span class="hl-k">struct</span>"#))
         #expect(html.contains("<h3>Related Views</h3>"))
         #expect(html.contains(#"<a href="/doc/swiftui/text">Text</a>"#))
         #expect(!html.contains("/doc/swiftui/missing"))
@@ -122,7 +123,7 @@ struct WebPagesTests {
 
         let (status, html, _) = await get(responder, "/symbols?q=star")
         #expect(status == .ok)
-        #expect(html.contains(#"src="/symbols/public/star.fill.svg""#))
+        #expect(html.contains(#"<script src="/assets/symbols-page.js" defer></script>"#))
         #expect(html.contains("star.fill"))
 
         let (svgStatus, svg, headers) = await get(responder, "/symbols/public/star.fill.svg")

@@ -9,6 +9,13 @@ extension WebHTTPResponder {
 
     /// Serves `path` when it names a resource; `nil` hands the request to the page router.
     func handleResource(path: String) async -> ServerResponse? {
+        if path == "/worker/search-worker.js" {
+            return response(
+                WebAssetCatalog.searchWorker.bytes,
+                contentType: WebAssetCatalog.searchWorker.contentType,
+                extraHeaders: [(.cacheControl, "public, max-age=86400")]
+            )
+        }
         if path.hasPrefix("/assets/") {
             let name = String(path.dropFirst("/assets/".count))
             guard let asset = WebAssetCatalog.asset(named: name) else { return .status(.notFound) }

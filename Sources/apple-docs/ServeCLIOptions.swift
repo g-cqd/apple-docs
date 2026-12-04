@@ -10,6 +10,19 @@ struct ServeCLIOptions: ParsableArguments {
         name: .long,
         help: "Requests per minute allowed per client address (0 disables per-peer rate limiting)."
     ) var rateLimit = 300
+    @Option(
+        name: .long,
+        help: "In-memory HTTP response cache size in MiB (default: 64 for web, 0 for MCP; e.g. 4096 on 64 GiB hosts)."
+    ) var cacheMB: Int?
+    @Option(
+        name: .long,
+        help: "Maximum concurrent read-only SQLite connections (default: 8)."
+    ) var readers: Int?
+    @Flag(
+        name: .long,
+        help:
+            "Use high-RAM SQLite settings (512 MiB cache/reader, 16 GiB mmap) and prewarm corpus pages into RAM at startup."
+    ) var highMemory = false
     @Flag(
         name: .long,
         help: "Trust CF-Connecting-IP from loopback reverse proxies for per-client rate limiting."
@@ -25,11 +38,16 @@ struct ServeCLIOptions: ParsableArguments {
         db ?? CorpusPaths.defaultDatabasePath()
     }
 
+    var resolvedReaders: Int {
+        max(1, min(readers ?? (highMemory ? 12 : 8), 64))
+    }
+
     var serverOptions: PlatformHTTPServer.Options {
         PlatformHTTPServer.Options(
             rateLimitPerMinute: max(0, rateLimit),
             trustCloudflareIP: trustCloudflareIP,
-            exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host)
+            exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host),
+            responseCacheBytes: max(0, (cacheMB ?? 0) * 1_048_576)
         )
     }
 }

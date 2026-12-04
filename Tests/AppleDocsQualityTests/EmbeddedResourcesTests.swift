@@ -14,7 +14,14 @@ struct EmbeddedResourcesTests {
         ("AppleDocsMCP", "mcp-tools.json", "EmbeddedMCPTools"),
         ("AppleDocsSources", "sources.json", "EmbeddedSourceRegistry"),
         ("AppleDocsWeb", "style.css", "EmbeddedStylesheet"),
-        ("AppleDocsWeb", "app.js", "EmbeddedScript")
+        ("AppleDocsWeb", "app.js", "EmbeddedScript"),
+        ("AppleDocsWeb", "core.js", "EmbeddedCoreScript"),
+        ("AppleDocsWeb", "listing.js", "EmbeddedListingScript"),
+        ("AppleDocsWeb", "lang-toggle.js", "EmbeddedLangToggleScript"),
+        ("AppleDocsWeb", "search-page.js", "EmbeddedSearchPageScript"),
+        ("AppleDocsWeb", "symbols-page.js", "EmbeddedSymbolsPageScript"),
+        ("AppleDocsWeb", "fonts-page.js", "EmbeddedFontsPageScript"),
+        ("AppleDocsWeb", "search-worker.js", "EmbeddedSearchWorkerScript")
     ])
     func `generated source embeds its resource verbatim`(target: String, resource: String, typeName: String) throws {
         let sources = Self.root.appendingPathComponent("Sources/\(target)")
