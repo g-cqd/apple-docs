@@ -6,6 +6,8 @@ extension AssetRenderService {
         name: String,
         scope: String = "public",
         size: Int = 128,
+        weight: String = "regular",
+        scale: String = "medium",
         color: String = "currentColor",
         background: String = "transparent",
         resourcesDirectory: String
@@ -15,6 +17,8 @@ extension AssetRenderService {
             name: name,
             scope: scope,
             size: clamped,
+            weight: weight,
+            scale: scale,
             color: color == "currentColor" ? "#000000" : color,  // rasterizers have no CSS context for currentColor
             background: background,
             resourcesDirectory: resourcesDirectory

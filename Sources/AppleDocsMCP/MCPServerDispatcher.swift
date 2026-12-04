@@ -78,11 +78,20 @@ public final class MCPServerDispatcher: Sendable {
     /// The server AemiMCP's stdio runner serves.
     var protocolHandler: MCPServer { protocolServer.server }
 
+    /// Model instructions advertised during `initialize` (Bun parity).
+    public static let serverInstructions =
+        "Local offline index of Apple developer documentation: DocC frameworks, HIG, App Store Review Guidelines, "
+        + "Swift Evolution/book/org, WWDC sessions, sample code, Swift packages, SF Symbols, Apple fonts. Typical "
+        + "flow: search_docs, then read_doc with a hit's path (paginate long pages with maxChars). "
+        + "browse/list_frameworks explore structure; list_taxonomy enumerates filter values. All tools are "
+        + "read-only and fast."
+
     private func makeProtocolServer() -> MCPServer {
         MCPServer(
             configuration: MCPServerConfiguration(
                 name: "apple-docs",
                 version: AppleDocsVersion.current,
+                instructions: Self.serverInstructions,
                 protocolVersions: Self.protocolVersions,
                 supportsResources: true
             ),

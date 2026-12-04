@@ -12,6 +12,10 @@ struct ServeCLIOptions: ParsableArguments {
     ) var rateLimit = 300
     @Flag(
         name: .long,
+        help: "Trust CF-Connecting-IP from loopback reverse proxies for per-client rate limiting."
+    ) var trustCloudflareIP = false
+    @Flag(
+        name: .long,
         inversion: .prefixedNo,
         help: "Expose Prometheus metrics at /metrics (default: only on loopback binds)."
     )
@@ -24,6 +28,7 @@ struct ServeCLIOptions: ParsableArguments {
     var serverOptions: PlatformHTTPServer.Options {
         PlatformHTTPServer.Options(
             rateLimitPerMinute: max(0, rateLimit),
+            trustCloudflareIP: trustCloudflareIP,
             exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host)
         )
     }
