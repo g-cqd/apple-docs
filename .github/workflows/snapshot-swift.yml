@@ -85,10 +85,11 @@ jobs:
           tar --zstd -xf darwin-assets-in/darwin-assets.tar.zst -C out/work
           cp out/work/darwin-symbols.db out/work/apple-docs-v1.db
           "$BIN" sync --db out/work/apple-docs-v1.db
-          "$BIN" snapshot create --db out/work/apple-docs-v1.db --output out/snapshot/apple-docs-v1.tar.zst
+          "$BIN" consolidate --db out/work/apple-docs-v1.db
+          "$BIN" snapshot create out/snapshot/apple-docs-v1.tar.zst --db out/work/apple-docs-v1.db --compression zstd
           "$BIN" snapshot verify out/snapshot/apple-docs-v1.tar.zst
           "$BIN" web build out/dist --db out/work/apple-docs-v1.db --precompress --max-pages 500000
-          sha256sum out/snapshot/apple-docs-v1.tar.zst > out/snapshot/SHA256SUMS.txt
+          cp out/snapshot/apple-docs-v1.tar.zst.sha256 out/snapshot/SHA256SUMS.txt
 
       - name: Upload · Corpus Snapshot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
