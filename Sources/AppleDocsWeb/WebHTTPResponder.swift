@@ -6,25 +6,24 @@ import AppleDocsStorage
 /// Cross-platform HTTP responder powering `apple-docs web serve` on `g-cqd/AemiHTTP`.
 ///
 /// Serves:
-/// - Discovery & health: `/healthz`, `/readyz`, `/robots.txt`, `/opensearch.xml`, `/llms.txt`,
-///   `/.well-known/api-catalog`, `/.well-known/mcp/server-card.json`, `/.well-known/security.txt`
+/// - Agent-Ready Discovery & health (`isitagentready.com` Level 4): `/healthz`, `/readyz`, `/robots.txt`,
+///   `/opensearch.xml`, `/llms.txt`, `/docs/<slug>/llms.txt`, `/.well-known/api-catalog`,
+///   `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ai-catalog.json`,
+///   `/.well-known/agent-skills/index.json`, `/.well-known/agent-skills/<name>/SKILL.md`,
+///   `/.well-known/search` (Search for Agents), `/.well-known/security.txt`
+/// - Content negotiation: `Accept: text/markdown` returns clean Markdown with YAML agent front-matter,
+///   `x-markdown-tokens`, and `Vary: Accept` on `/`, `/docs/<key>/`, `/symbols`, `/fonts`
 /// - Read-only JSON & asset API: `/api/search`, `/api/filters`, `/api/doc`, `/api/frameworks`,
-///   `/api/symbols`, `/api/symbols/search`, `/api/symbols/index.json`,
-///   `/api/symbols/<scope>/<name>.{json,svg,png}`, `/api/fonts`, `/api/fonts/faces.css`,
-///   `/api/fonts/text.svg`, `/api/fonts/file/<id>`, `/api/fonts/family/<id>.zip`, `/api/fonts/subset`
-/// - Search & framework tree data: `/data/search/search-manifest.json`, `/data/search/title-index[.<hash>].json`,
-///   `/data/search/aliases[.<hash>].json`, `/data/frameworks/<slug>/tree.<hash>.json`
+///   `/api/symbols/*`, `/api/fonts/*`
 /// - Escaped SSR HTML & Markdown pages: `/`, `/search`, `/docs/<key>/`, `/docs/<key>.md`,
-///   `/doc/<key>` (compat), `/symbols`, `/fonts`, styled 404
-/// - Resources: `/assets/*`, `/symbols/<scope>/<name>.svg`, `/sitemap.xml`, `/sitemaps/<slug>.xml`
-/// - Strict security & discovery response headers (`X-Content-Type-Options`, `Referrer-Policy`,
-///   `Permissions-Policy`, `Content-Signal`, RFC 8288 `Link`, CSP).
+///   `/docs/<key>/index.md`, `/doc/<key>` (compat), `/symbols`, `/fonts`, styled 404
+/// - Strict security & RFC 8288 discovery headers (`Content-Signal`, `Link`, CSP, `Permissions-Policy`).
 public struct WebHTTPResponder: HTTPResponder, Sendable {
-    /// RFC 8288 `Link` discovery header aligned with Bun & Caddy.
+    /// RFC 8288 `Link` discovery header aligned with `isitagentready.com` & RFC 9727.
     public static let discoveryLinks =
-        #"</sitemap.xml>; rel="sitemap", </.well-known/api-catalog>; rel="api-catalog", </docs/>; rel="service-doc", </opensearch.xml>; rel="search""#
+        #"</sitemap.xml>; rel="sitemap", </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="describedby", </docs/>; rel="service-doc", </opensearch.xml>; rel="search""#
 
-    /// `Content-Signal` policy header aligned with Bun & Caddy.
+    /// `Content-Signal` policy header aligned with `contentsignals.org` & Cloudflare.
     public static let contentSignalHeader = "search=yes, ai-input=yes, ai-train=yes"
 
     let reader: CorpusReaderHandle
@@ -70,15 +69,16 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
             return hardened(notFoundPage(requested.path), cacheControl: "no-store")
         }
         let target = WebRequestTarget(path: sitePath, query: requested.query)
+        let prefersMarkdown = WebAgentReadiness.acceptsMarkdown(request.headerFields[.accept])
         let response: ServerResponse =
-            if let discovery = await handleDiscovery(path: target.path) {
+            if let discovery = await handleDiscovery(target: target) {
                 discovery
             } else if target.path.hasPrefix("/api/") {
                 await handleAPI(path: target.path, query: target.query)
             } else if let resource = await handleResource(path: target.path) {
                 resource
             } else {
-                await handlePage(target)
+                await handlePage(target, prefersMarkdown: prefersMarkdown)
             }
         return hardened(response, cacheControl: Self.cachePolicy(path: target.path, status: response.head.status))
     }
@@ -96,98 +96,6 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         return path.hasPrefix("/api/") ? "public, max-age=60" : "public, max-age=300"
     }
 
-    private func handleDiscovery(path: String) async -> ServerResponse? {
-        switch path {
-            case "/healthz":
-                return .json(
-                    Array(#"{"status":"ok","service":"apple-docs-web","version":"\#(AppleDocsVersion.current)"}"#.utf8),
-                    status: .ok
-                )
-            case "/readyz":
-                return await readinessResponse()
-            case "/robots.txt":
-                return .text("User-agent: *\nAllow: /\nSitemap: \(site.baseURL)/sitemap.xml\n", status: .ok)
-            case "/opensearch.xml":
-                return openSearchResponse()
-            case "/llms.txt":
-                return llmsTxtResponse()
-            case "/.well-known/security.txt":
-                return .text("Contact: https://github.com/g-cqd/apple-docs/security/advisories\n", status: .ok)
-            case "/.well-known/api-catalog":
-                let catalog =
-                    #"{"linkset":[{"anchor":"/api","service-desc":[{"href":"/api/frameworks","type":"application/json"}]}]}"#
-                return response(
-                    Array(catalog.utf8),
-                    contentType: "application/linkset+json",
-                    extraHeaders: [(.cacheControl, "public, max-age=3600")]
-                )
-            case "/.well-known/mcp/server-card.json":
-                let card =
-                    #"{"name":"apple-docs","version":"\#(AppleDocsVersion.current)","transport":"streamable-http","endpoint":"/mcp"}"#
-                return .json(Array(card.utf8), status: .ok)
-            default:
-                return nil
-        }
-    }
-
-    private func readinessResponse() async -> ServerResponse {
-        do {
-            let count = try await reader.withConnection { conn -> Int64 in
-                guard let row = try conn.queryOne("SELECT COUNT(*) FROM roots") else { return 0 }
-                return try row.integer(at: 0)
-            }
-            let body =
-                #"{"ready":true,"service":"apple-docs-web","version":"\#(AppleDocsVersion.current)","roots":\#(count)}"#
-            return .json(Array(body.utf8), status: .ok)
-        } catch {
-            return .json(Array(#"{"ready":false,"service":"apple-docs-web"}"#.utf8), status: .serviceUnavailable)
-        }
-    }
-
-    private func openSearchResponse() -> ServerResponse {
-        let base = site.baseURL.hasSuffix("/") ? String(site.baseURL.dropLast()) : site.baseURL
-        let xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-              <ShortName>Apple Docs</ShortName>
-              <LongName>Apple Developer Docs</LongName>
-              <Description>Search Apple Developer Docs</Description>
-              <InputEncoding>UTF-8</InputEncoding>
-              <Url type="text/html" template="\(base)/search?q={searchTerms}"/>
-            </OpenSearchDescription>
-            """
-        return response(
-            Array(xml.utf8),
-            contentType: "application/opensearchdescription+xml; charset=utf-8",
-            extraHeaders: [(.cacheControl, "public, max-age=3600")]
-        )
-    }
-
-    private func llmsTxtResponse() -> ServerResponse {
-        let base = site.baseURL.hasSuffix("/") ? String(site.baseURL.dropLast()) : site.baseURL
-        let llms = """
-            # Apple Developer Docs (mirror)
-
-            > A locally-indexed, search- and AI-friendly mirror of Apple's developer
-            > documentation, Human Interface Guidelines, WWDC transcripts, Swift Evolution
-            > proposals, and more.
-
-            ## Entry points
-
-            - Homepage: \(base)/
-            - Search: \(base)/search?q=<query>
-            - Markdown docs: \(base)/docs/<key>.md
-            - Sitemap: \(base)/sitemap.xml
-            - API catalog: \(base)/.well-known/api-catalog
-            - MCP server card: \(base)/.well-known/mcp/server-card.json
-            """
-        return response(
-            Array(llms.utf8),
-            contentType: "text/plain; charset=utf-8",
-            extraHeaders: [(.cacheControl, "public, max-age=3600")]
-        )
-    }
-
     /// A response with `body` and `contentType`; extra headers (e.g. a stricter CSP) are kept by ``hardened(_:)``.
     func response(
         _ body: [UInt8],
@@ -201,8 +109,14 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         return ServerResponse(HTTPResponse(status: status, headerFields: headers), body: body)
     }
 
-    func htmlResponse(_ html: String, status: HTTPStatus = .ok) -> ServerResponse {
-        response(Array(site.rooted(html).utf8), contentType: "text/html; charset=utf-8", status: status)
+    func htmlResponse(_ html: String, status: HTTPStatus = .ok, varyAccept: Bool = false) -> ServerResponse {
+        let extra: [(HTTPFieldName, String)] = varyAccept ? [(.vary, "Accept")] : []
+        return response(
+            Array(site.rooted(html).utf8),
+            contentType: "text/html; charset=utf-8",
+            status: status,
+            extraHeaders: extra
+        )
     }
 
     func notFoundPage(_ path: String) -> ServerResponse {

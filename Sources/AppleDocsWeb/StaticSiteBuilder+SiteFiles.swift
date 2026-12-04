@@ -27,7 +27,7 @@ extension StaticSiteBuilder {
         try writeSearchWorkerArtifacts(databasePath: databasePath, output: output)
         for (name, asset) in WebAssetCatalog.assets { try output.write(asset.bytes, to: "assets/\(name)") }
         try output.write(WebAssetCatalog.searchWorker.bytes, to: "worker/search-worker.js")
-        try write("User-agent: *\nAllow: /\nSitemap: \(base)/sitemap.xml\n", "robots.txt")
+        try write(WebAgentReadiness.robotsTxt(baseURL: base), "robots.txt")
         let baseTrim = base.hasSuffix("/") ? String(base.dropLast()) : base
         let openSearch = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -40,15 +40,16 @@ extension StaticSiteBuilder {
             </OpenSearchDescription>
             """
         try write(openSearch, "opensearch.xml")
-        try write(
-            "# Apple Developer Docs\n\n- Homepage: \(baseTrim)/\n- Sitemap: \(baseTrim)/sitemap.xml\n",
-            "llms.txt"
-        )
+        try write(WebAgentReadiness.renderRootLLMsTxt(frameworks: plan.frameworks, baseURL: base), "llms.txt")
         try write("Contact: https://github.com/g-cqd/apple-docs/security/advisories\n", ".well-known/security.txt")
-        try write(
-            #"{"linkset":[{"anchor":"/api","service-desc":[{"href":"/api/frameworks","type":"application/json"}]}]}"#,
-            ".well-known/api-catalog"
-        )
+        try write(WebAgentReadiness.apiCatalogJSON(baseURL: base), ".well-known/api-catalog")
+        try write(WebAgentReadiness.mcpServerCardJSON(baseURL: base), ".well-known/mcp/server-card.json")
+        try write(WebAgentReadiness.ardCatalogJSON(baseURL: base), ".well-known/ai-catalog.json")
+        try write(WebAgentReadiness.a2aAgentCardJSON(baseURL: base), ".well-known/agent-card.json")
+        try write(WebAgentReadiness.agentSkillsIndexJSON(baseURL: base), ".well-known/agent-skills/index.json")
+        for skill in WebAgentReadiness.skills(baseURL: base) {
+            try write(skill.markdown, String(skill.path.dropFirst()))
+        }
         try write(try PublicProjection.encodeJSON(plan.frameworks, pretty: true), "api/frameworks.json")
 
         var byFramework: [String: [String]] = [:]

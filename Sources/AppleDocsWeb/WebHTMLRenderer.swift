@@ -103,8 +103,13 @@ public enum WebHTMLRenderer: Sendable {
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <meta name="color-scheme" content="light dark">
+              <meta name="agent:instructions" content="Use this search API to find relevant Apple developer documentation with keywords or natural-language queries instead of crawling individual pages. Results are returned in Markdown.">
+              <meta name="agent:endpoint" content="/.well-known/search?q={query}">
+              <meta name="agent:method" content="GET">
+              <meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/">
               <title>\(escapeHTML(title))</title>\(desc)\(seo)
               <link rel="stylesheet" href="\(cssHref)">
+              <link rel="ai-catalog" href="/.well-known/ai-catalog.json">
               <link rel="search" type="application/opensearchdescription+xml" title="\(siteName)" href="/opensearch.xml">\(extra)
               <script src="\(coreHref)" defer></script>
             </head>
@@ -115,7 +120,7 @@ public enum WebHTMLRenderer: Sendable {
             \(body)
             </main>
             <footer class="site-footer">
-              <p>Built by <a href="https://github.com/g-cqd" rel="noopener noreferrer">@g-cqd</a> &middot; based on <a href="https://developer.apple.com" rel="noopener noreferrer">Apple Developer Documentation</a></p>
+              <p>Built by <a href="https://github.com/g-cqd" rel="noopener noreferrer">@g-cqd</a> &middot; based on <a href="https://developer.apple.com" rel="noopener noreferrer">Apple Developer Documentation</a> &middot; <a href="/llms.txt">llms.txt</a> &middot; <a href="/.well-known/mcp/server-card.json">MCP</a> &middot; <a href="/.well-known/agent-skills/index.json">Agent Skills</a></p>
             </footer>
             \(scriptTags)
             </body>
