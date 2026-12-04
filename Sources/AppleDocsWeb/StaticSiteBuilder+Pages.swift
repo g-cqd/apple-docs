@@ -75,7 +75,7 @@ extension StaticSiteBuilder {
                 }
                 try output.writeHTML(
                     WebHTMLRenderer.renderDocumentPage(view),
-                    to: "doc/\(WebDocPath.safeKey(key.rawValue))/index.html"
+                    to: "docs/\(WebDocPath.safeKey(key.rawValue))/index.html"
                 )
                 exported.append(key.rawValue)
             } catch {

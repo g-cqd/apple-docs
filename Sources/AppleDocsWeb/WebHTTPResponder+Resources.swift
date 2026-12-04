@@ -135,7 +135,7 @@ extension WebHTTPResponder {
                             on: connection
                         )
                     }
-                    let paths = (["/doc/\(slug)"] + keys.filter { $0 != slug }.map { WebDocPath.href($0) })
+                    let paths = ([WebDocPath.href(slug)] + keys.filter { $0 != slug }.map { WebDocPath.href($0) })
                     xml = WebSitemap.urlSetXML(baseURL: site.baseURL, paths: paths)
                 }
             }

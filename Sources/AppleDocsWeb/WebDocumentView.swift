@@ -20,8 +20,29 @@ public struct WebDocumentView: Sendable {
     public let framework: PublicFrameworkSummary?
     public let related: [PublicRelatedDocument]
     public let children: [PublicDocumentSummary]
+    /// Relative URL for a framework's lazy tree JSON (`/data/frameworks/<slug>/tree.<hash>.json`),
+    /// populated on top-level framework pages (`key == slug`) when child hierarchy edges exist.
+    public let frameworkTreeSrc: String?
     /// Display name of the page's framework: the root's display name, else its root page title, else the slug.
     public let frameworkName: String
+
+    /// Returns a copy carrying `frameworkTreeSrc` (for lazy interactive tree rendering on framework roots).
+    public func withFrameworkTreeSrc(_ treeSrc: String?) -> WebDocumentView {
+        WebDocumentView(
+            key: key,
+            detail: detail,
+            sections: sections,
+            declarations: declarations,
+            declarationJSON: declarationJSON,
+            sourceURL: sourceURL,
+            platformsJSON: platformsJSON,
+            framework: framework,
+            related: related,
+            children: children,
+            frameworkTreeSrc: treeSrc,
+            frameworkName: frameworkName
+        )
+    }
 
     /// Loads the view for `key`.
     public static func load(
@@ -70,6 +91,7 @@ public struct WebDocumentView: Sendable {
             framework: framework,
             related: related,
             children: children.filter { !linked.contains($0.path) },
+            frameworkTreeSrc: nil,
             frameworkName: frameworkName
         )
     }

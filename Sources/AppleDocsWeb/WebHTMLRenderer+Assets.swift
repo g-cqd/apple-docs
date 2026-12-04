@@ -99,15 +99,32 @@ extension WebHTMLRenderer {
     }
 
     private static func renderFontFamilyCard(_ family: PublicAppleFontFamily) -> String {
-        let count = family.files.count
-        let meta = "\(count) file\(count == 1 ? "" : "s")"
+        let total = family.files.count
+        let variableCount = family.files.filter { $0.isVariable == true }.count
+        let staticCount = total - variableCount
+        var metaParts = ["\(total) file\(total == 1 ? "" : "s")"]
+        if variableCount > 0 { metaParts.append("\(variableCount) variable") }
+        let meta = metaParts.joined(separator: " · ")
         let enc = family.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? family.id
+        var buttons = [
+            "<a class=\"font-family__download\" href=\"/api/fonts/family/\(escapeHTML(enc)).zip\" download>Download all</a>"
+        ]
+        if variableCount > 0 {
+            buttons.append(
+                "<a class=\"font-family__download font-family__download--alt\" href=\"/api/fonts/family/\(escapeHTML(enc)).zip?subset=variable\" download>Variable only</a>"
+            )
+        }
+        if staticCount > 0 {
+            buttons.append(
+                "<a class=\"font-family__download font-family__download--alt\" href=\"/api/fonts/family/\(escapeHTML(enc)).zip?subset=static\" download>Static only</a>"
+            )
+        }
         return """
             <article class="font-family" data-family-id="\(escapeHTML(family.id))">
               <header class="font-family__header">
                 <div class="font-family__title-row"><h2 class="font-family__title">\(escapeHTML(family.displayName))</h2></div>
                 <p class="font-family__meta">\(escapeHTML(meta))</p>
-                <div class="font-family__downloads"><a class="font-family__download" href="/api/fonts/family/\(escapeHTML(enc)).zip" download>Download all</a></div>
+                <div class="font-family__downloads">\(buttons.joined())</div>
               </header>
               <div class="font-family__variants" data-variants></div>
               <div class="font-family__preview" data-preview></div>
@@ -161,10 +178,14 @@ extension WebHTMLRenderer {
                     "id": .string(file.id),
                     "file_name": .string(file.fileName),
                     "format": .string(file.format ?? ""),
-                    "is_variable": .bool(file.isVariable ?? false)
+                    "is_variable": .bool(file.isVariable ?? false),
+                    "italic": .bool(file.italic == true || file.fileName.localizedCaseInsensitiveContains("italic"))
                 ]
                 if let style = file.styleName { obj["style_name"] = .string(style) }
                 if let weight = file.weight, let w = Int64(weight) { obj["weight"] = .int(w) }
+                if let variant = deriveFontVariant(fileName: file.fileName, styleName: file.styleName) {
+                    obj["variant"] = .string(variant)
+                }
                 return .object(obj)
             }
             return .object([
@@ -174,6 +195,15 @@ extension WebHTMLRenderer {
             ])
         }
         return JavaScriptJSON.stringify(.array(arr))
+    }
+
+    private static func deriveFontVariant(fileName: String, styleName: String?) -> String? {
+        let hay = "\(fileName) \(styleName ?? "")"
+        for variant in ["ExtraLarge", "Display", "Rounded", "Text", "Small", "Medium", "Large"]
+        where hay.contains(variant) {
+            return variant
+        }
+        return nil
     }
 
     private static let symbolsDetailAside = """

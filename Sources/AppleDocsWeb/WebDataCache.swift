@@ -18,9 +18,14 @@ final class WebDataCache: Sendable {
         let aliasesJSON: [UInt8]
     }
 
+    struct FrameworkTreeEntry: Sendable {
+        let hash: String
+        let bytes: [UInt8]
+    }
+
     private struct State: Sendable {
         var searchArtifacts: SearchArtifacts?
-        var frameworkTrees: [String: [UInt8]] = [:]
+        var frameworkTrees: [String: FrameworkTreeEntry] = [:]
         var frameworkTreeOrder: [String] = []
     }
 
@@ -38,7 +43,11 @@ final class WebDataCache: Sendable {
         return built
     }
 
-    func frameworkTree(slug: String, baseURL: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {
+    func frameworkTreeEntry(
+        slug: String,
+        baseURL: String,
+        using reader: CorpusReaderHandle
+    ) async throws -> FrameworkTreeEntry? {
         if let cached = mutex.withLock({ $0.frameworkTrees[slug] }) {
             return cached
         }
@@ -46,6 +55,7 @@ final class WebDataCache: Sendable {
             try Self.buildFrameworkTree(slug: slug, baseURL: baseURL, on: conn)
         }
         guard let built else { return nil }
+        let entry = FrameworkTreeEntry(hash: Self.shortSHA256(built), bytes: built)
         mutex.withLock { state in
             if state.frameworkTrees[slug] == nil {
                 state.frameworkTreeOrder.append(slug)
@@ -54,9 +64,13 @@ final class WebDataCache: Sendable {
                     state.frameworkTrees.removeValue(forKey: evicted)
                 }
             }
-            state.frameworkTrees[slug] = built
+            state.frameworkTrees[slug] = entry
         }
-        return built
+        return entry
+    }
+
+    func frameworkTree(slug: String, baseURL: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {
+        try await frameworkTreeEntry(slug: slug, baseURL: baseURL, using: reader)?.bytes
     }
 
     private static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {

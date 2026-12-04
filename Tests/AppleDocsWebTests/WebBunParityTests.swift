@@ -97,10 +97,20 @@ struct WebBunParityTests {
 
         let htmlResp = await get(responder, "/docs/swiftui/navigationstack/")
         #expect(htmlResp.head.status == .ok)
-        #expect(String(decoding: htmlResp.body, as: UTF8.self).contains("NavigationStack"))
+        let htmlBody = String(decoding: htmlResp.body, as: UTF8.self)
+        #expect(htmlBody.contains("NavigationStack"))
+        #expect(htmlBody.contains(#"type="application/ld+json""#))
+        #expect(htmlBody.contains("BreadcrumbList"))
         #expect(htmlResp.head.headerFields[.contentSignal] == WebHTTPResponder.contentSignalHeader)
         #expect(htmlResp.head.headerFields[.link] == WebHTTPResponder.discoveryLinks)
         #expect(htmlResp.head.headerFields[.permissionsPolicy]?.contains("camera=()") == true)
+
+        // Framework root renders lazy tree container pointing to /data/frameworks/<slug>/tree.<hash>.json
+        let fwResp = await get(responder, "/docs/swiftui/")
+        #expect(fwResp.head.status == .ok)
+        let fwHTML = String(decoding: fwResp.body, as: UTF8.self)
+        #expect(fwHTML.contains(#"id="tree-container" data-tree-src="/data/frameworks/swiftui/tree."#))
+        #expect(fwHTML.contains(#"/assets/listing.js"#))
 
         let mdResp = await get(responder, "/docs/swiftui/navigationstack.md")
         #expect(mdResp.head.status == .ok)

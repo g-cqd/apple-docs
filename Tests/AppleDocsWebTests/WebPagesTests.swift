@@ -23,7 +23,7 @@ struct WebPagesTests {
         #expect(html.contains(#"<script src="/assets/listing.js" defer></script>"#))
         #expect(html.contains(#"href="/symbols""#) && html.contains(#"href="/fonts""#))
         #expect(html.contains(#"class="theme-switcher""#))
-        #expect(html.contains(#"href="/doc/swiftui""#))
+        #expect(html.contains(#"href="/docs/swiftui/""#))
 
         let (cssStatus, css, cssHeaders) = await get(responder, "/assets/style.css")
         #expect(cssStatus == .ok && cssHeaders[.contentType] == "text/css; charset=utf-8" && css.contains("--accent"))
@@ -43,7 +43,7 @@ struct WebPagesTests {
 
         let (status, html, _) = await get(responder, "/search?q=View")
         #expect(status == .ok)
-        #expect(html.contains(#"href="/doc/swiftui/view""#) && html.contains(">View</div>"))
+        #expect(html.contains(#"href="/docs/swiftui/view/""#) && html.contains(">View</div>"))
         #expect(html.contains(#"value="View""#))
 
         let (_, hostile, _) = await get(responder, "/search?q=%3Cscript%3Ex%3C%2Fscript%3E")
@@ -65,15 +65,15 @@ struct WebPagesTests {
         let (status, html, _) = await get(responder, "/doc/swiftui/view")
         #expect(status == .ok)
         #expect(html.contains(#"<nav class="breadcrumbs""#))
-        #expect(html.contains(#"<a href="/doc/swiftui">SwiftUI</a>"#))
+        #expect(html.contains(#"<a href="/docs/swiftui/">SwiftUI</a>"#))
         #expect(html.contains("<code>body</code>"))
         #expect(html.contains("&lt;b&gt;views&lt;/b&gt;"))
         #expect(html.contains("<li>First item</li>"))
         #expect(html.contains(#"<pre class="shiki"><code class="language-swift"><span class="hl-k">struct</span>"#))
         #expect(html.contains("<h3>Related Views</h3>"))
-        #expect(html.contains(#"<a href="/doc/swiftui/text">Text</a>"#))
-        #expect(!html.contains("/doc/swiftui/missing"))
-        #expect(html.contains(#"<a href="/doc/swiftui/view/body-8kl5o">body</a>"#))
+        #expect(html.contains(#"<a href="/docs/swiftui/text/">Text</a>"#))
+        #expect(!html.contains("/docs/swiftui/missing/"))
+        #expect(html.contains(#"<a href="/docs/swiftui/view/body-8kl5o/">body</a>"#))
         #expect(await get(responder, "/doc/swiftui/view/").0 == .ok)
     }
 
@@ -86,8 +86,8 @@ struct WebPagesTests {
         let (status, html, _) = await get(responder, "/doc/swiftui")
         #expect(status == .ok)
         #expect(html.contains("<h1>SwiftUI</h1>"))
-        #expect(html.contains(#"<a href="/doc/swiftui/view">View</a>"#))
-        #expect(!html.contains(#"<a href="/doc/swiftui/view/body-8kl5o">"#))
+        #expect(html.contains(#"<a href="/docs/swiftui/view/">View</a>"#))
+        #expect(!html.contains(#"<a href="/docs/swiftui/view/body-8kl5o/">"#))
 
         let (missing, page, headers) = await get(responder, "/doc/nothing/here")
         #expect(missing == .notFound)
@@ -109,8 +109,8 @@ struct WebPagesTests {
 
         let (setStatus, urlset, _) = await get(responder, "/sitemaps/swiftui.xml")
         #expect(setStatus == .ok)
-        #expect(urlset.contains("<loc>https://docs.example/doc/swiftui</loc>"))
-        #expect(urlset.contains("<loc>https://docs.example/doc/swiftui/view</loc>"))
+        #expect(urlset.contains("<loc>https://docs.example/docs/swiftui/</loc>"))
+        #expect(urlset.contains("<loc>https://docs.example/docs/swiftui/view/</loc>"))
         #expect(await get(responder, "/sitemaps/..%2Fetc.xml").0 == .notFound)
         #expect(await get(responder, "/sitemaps/unknown.xml").0 == .notFound)
     }
@@ -146,17 +146,17 @@ struct WebPagesTests {
         let (status, html, _) = await get(responder, "/doc/swiftui/text")
         #expect(status == .ok)
         #expect(
-            html.contains(#"<p>Displays <code>String</code> values in a <a href="/doc/swiftui/view">View</a>.</p>"#)
+            html.contains(#"<p>Displays <code>String</code> values in a <a href="/docs/swiftui/view/">View</a>.</p>"#)
         )
         #expect(!html.contains("flattened"))
         #expect(
             html.contains(
-                #"<h2>Mentioned in</h2><ul class="link-list"><li><a href="/doc/swiftui/view">Laying out views</a>"#
+                #"<h2>Mentioned in</h2><ul class="link-list"><li><a href="/docs/swiftui/view/">Laying out views</a>"#
             )
         )
         #expect(
             html.contains(
-                #"<h2>Topics</h2><h3>Creating Text</h3><ul class="link-list"><li><a href="/doc/swiftui/view">View</a>"#
+                #"<h2>Topics</h2><h3>Creating Text</h3><ul class="link-list"><li><a href="/docs/swiftui/view/">View</a>"#
             )
         )
         #expect(!html.contains("Creating Text View"))
