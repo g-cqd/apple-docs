@@ -12,17 +12,33 @@ extension SyncOrchestrator {
         }
     }
 
-    /// Recomputes `roots.page_count` and adopts the seed page title as the root display name (Bun parity).
+    /// Recomputes `roots.page_count` and — for DocC framework roots whose seed key is the root itself —
+    /// adopts the root page's title as `display_name`. Collection/guideline roots keep their curated
+    /// adapter `display_name` (so `packages`, `swift-evolution`, `apple-archive`, `sample-code`, `swift-org`,
+    /// and `app-store-review` are never overwritten with an individual child page's title) and count both
+    /// `framework = slug` and `key LIKE slug || '/%'` (covering `sample-code` and `apple-archive`, whose
+    /// `documents.framework` stores the target technology).
     static func refreshRootStats(rootSlug: String, seedPath: String?, on db: SQLiteConnection) throws(SQLiteError) {
         try db.execute(
             """
             UPDATE roots SET
-                page_count = (SELECT COUNT(*) FROM documents WHERE framework = ?1),
-                display_name = COALESCE((SELECT title FROM documents WHERE key = ?2), display_name),
+                page_count = (
+                    SELECT COUNT(*) FROM documents
+                    WHERE framework = ?1 OR (key > ?3 AND key < ?4)
+                ),
+                display_name = CASE
+                    WHEN kind IN ('collection', 'guidelines', 'design') THEN display_name
+                    ELSE COALESCE((SELECT title FROM documents WHERE key = ?2), display_name)
+                END,
                 updated_at = datetime('now')
             WHERE slug = ?1
             """,
-            bindings: [.text(rootSlug), .text(seedPath ?? rootSlug)]
+            bindings: [
+                .text(rootSlug),
+                .text(seedPath ?? rootSlug),
+                .text("\(rootSlug)/"),
+                .text("\(rootSlug)0")
+            ]
         )
     }
 
