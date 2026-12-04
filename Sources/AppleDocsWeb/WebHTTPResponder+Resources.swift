@@ -2,7 +2,7 @@ import AemiHTTP
 import AppleDocsCommands
 import AppleDocsOutput
 
-/// Non-HTML resources: bundled assets, sandboxed SF Symbol SVGs, and sitemaps.
+/// Non-HTML resources: bundled assets, sandboxed SF Symbol SVGs, search & framework tree data, and sitemaps.
 extension WebHTTPResponder {
     /// CSP for standalone SVG documents: no script, no subresources, inline styles only.
     static let svgContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -14,6 +14,12 @@ extension WebHTTPResponder {
             guard let asset = WebAssetCatalog.asset(named: name) else { return .status(.notFound) }
             return response(asset.bytes, contentType: asset.contentType)
         }
+        if path.hasPrefix("/data/search/") {
+            return await searchDataResource(path: path)
+        }
+        if path.hasPrefix("/data/frameworks/") {
+            return await frameworkTreeResource(path: path)
+        }
         if path.hasPrefix("/symbols/"), path.hasSuffix(".svg") {
             return await symbolSVG(path: path)
         }
@@ -21,6 +27,60 @@ extension WebHTTPResponder {
             return await sitemap(path: path)
         }
         return nil
+    }
+
+    private func searchDataResource(path: String) async -> ServerResponse {
+        let leaf = String(path.dropFirst("/data/search/".count))
+        do {
+            let artifacts = try await dataCache.searchArtifacts(using: reader)
+            if leaf == "search-manifest.json" {
+                return response(
+                    artifacts.manifestJSON,
+                    contentType: "application/json; charset=utf-8",
+                    extraHeaders: [(.cacheControl, "no-cache")]
+                )
+            }
+            if leaf == "title-index.json" || (leaf.hasPrefix("title-index.") && leaf.hasSuffix(".json")) {
+                return response(
+                    artifacts.titleIndexJSON,
+                    contentType: "application/json; charset=utf-8",
+                    extraHeaders: [(.cacheControl, "public, max-age=31536000, immutable")]
+                )
+            }
+            if leaf == "aliases.json" || (leaf.hasPrefix("aliases.") && leaf.hasSuffix(".json")) {
+                return response(
+                    artifacts.aliasesJSON,
+                    contentType: "application/json; charset=utf-8",
+                    extraHeaders: [(.cacheControl, "public, max-age=31536000, immutable")]
+                )
+            }
+            return .status(.notFound)
+        } catch {
+            return .status(.internalServerError)
+        }
+    }
+
+    private func frameworkTreeResource(path: String) async -> ServerResponse {
+        // Expected shape: `/data/frameworks/<slug>/tree.<hash>.json` (or `tree.json`)
+        let tail = String(path.dropFirst("/data/frameworks/".count))
+        let parts = tail.split(separator: "/", maxSplits: 1)
+        guard parts.count == 2,
+            parts[1].hasPrefix("tree."),
+            parts[1].hasSuffix(".json")
+        else { return .status(.notFound) }
+        let slug = String(parts[0])
+        guard WebSitemap.isValidSlug(slug) else { return .status(.notFound) }
+        do {
+            guard let bytes = try await dataCache.frameworkTree(slug: slug, baseURL: site.baseURL, using: reader)
+            else { return .status(.notFound) }
+            return response(
+                bytes,
+                contentType: "application/json; charset=utf-8",
+                extraHeaders: [(.cacheControl, "public, max-age=31536000, immutable")]
+            )
+        } catch {
+            return .status(.internalServerError)
+        }
     }
 
     private func symbolSVG(path: String) async -> ServerResponse {

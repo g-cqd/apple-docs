@@ -6,7 +6,7 @@ import AppleDocsSearch
 import AppleDocsStorage
 import Foundation
 
-/// Server-rendered HTML pages.
+/// Server-rendered HTML and raw Markdown pages (`/docs/<key>/`, `/docs/<key>.md`, and `/doc/<key>` compat).
 extension WebHTTPResponder {
     func handlePage(_ target: WebRequestTarget) async -> ServerResponse {
         let path = target.path
@@ -28,8 +28,13 @@ extension WebHTTPResponder {
                     let families = try await reader.withConnection { try AssetQueryService.listAppleFonts(on: $0) }
                     return htmlResponse(WebHTMLRenderer.renderFontsPage(families: families))
                 default:
-                    guard path.hasPrefix("/doc/") else { return notFoundPage(path) }
-                    return try await documentPage(path: path)
+                    if path.hasPrefix("/docs/") {
+                        return try await documentOrMarkdownPage(path: path, prefix: "/docs/")
+                    }
+                    if path.hasPrefix("/doc/") {
+                        return try await documentOrMarkdownPage(path: path, prefix: "/doc/")
+                    }
+                    return notFoundPage(path)
             }
         } catch {
             return htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .internalServerError)
@@ -53,10 +58,14 @@ extension WebHTTPResponder {
         return htmlResponse(WebHTMLRenderer.renderSearchPage(query: text, results: results))
     }
 
-    private func documentPage(path: String) async throws -> ServerResponse {
-        var rawKey = Substring(path.dropFirst("/doc/".count))
+    private func documentOrMarkdownPage(path: String, prefix: String) async throws -> ServerResponse {
+        var rawKey = Substring(path.dropFirst(prefix.count))
         while rawKey.hasSuffix("/") { rawKey = rawKey.dropLast() }
         if rawKey.hasSuffix("/index.html") { rawKey = rawKey.dropLast("/index.html".count) }
+        let wantsMarkdown = rawKey.hasSuffix(".md")
+        if wantsMarkdown {
+            rawKey = rawKey.dropLast(".md".count)
+        }
         // Links percent-encode keys (`WebDocPath.href`): decode exactly once.
         guard let requested = String(rawKey).removingPercentEncoding else {
             return htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .badRequest)
@@ -78,6 +87,20 @@ extension WebHTTPResponder {
         guard let resolved else { return notFoundPage(path) }
         guard let key = try? DocumentKey(resolved) else {
             return htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .badRequest)
+        }
+        if wantsMarkdown {
+            guard
+                let detail = try await reader.withStore({
+                    try CorpusQueryService.readDocument(key: key, on: $0)
+                })
+            else {
+                return notFoundPage(path)
+            }
+            return response(
+                Array(detail.renderMarkdown().utf8),
+                contentType: "text/markdown; charset=utf-8",
+                extraHeaders: [(.cacheControl, "public, max-age=86400, stale-while-revalidate=604800")]
+            )
         }
         guard let view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
             return notFoundPage(path)
