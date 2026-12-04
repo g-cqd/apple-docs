@@ -30,6 +30,7 @@ private struct SetupDoctorSubcommand: ParsableCommand {
         print("snapshot-install: \(caps.supportsSnapshotInstall)")
         print("upstream-crawl: \(caps.supportsUpstreamCrawl)")
         print("darwin-coreglyphs: \(bundles.coreGlyphsBundlePath ?? "unavailable")")
+        print("darwin-coreglyphs-private: \(bundles.coreGlyphsPrivateBundlePath ?? "unavailable")")
         print("darwin-sf-symbols-app: \(bundles.sfSymbolsAppPath ?? "unavailable")")
         print("darwin-xcode-cache: \(bundles.xcodeDocumentationCachePath ?? "unavailable")")
     }
@@ -39,20 +40,31 @@ private struct SetupDoctorSubcommand: ParsableCommand {
 private struct SetupSyncSymbolsSubcommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "sync-symbols",
-        abstract: "Synchronize SF Symbols metadata from macOS CoreGlyphs.bundle into a Swift v1 corpus."
+        abstract: "Synchronize SF Symbols metadata from macOS CoreGlyphs (public + private) into a Swift v1 corpus."
     )
 
     @Option(name: .long, help: "Target Swift v1 corpus database path.")
     var db: String?
 
-    @Option(name: .long, help: "Optional explicit path to CoreGlyphs.bundle.")
+    @Option(name: .long, help: "Scope to sync: all (default), public, or private.")
+    var scope = "all"
+
+    @Option(name: .long, help: "Optional explicit path to CoreGlyphs.bundle / CoreGlyphsPrivate.bundle.")
     var bundle: String?
 
     func run() throws {
         let store = try CorpusStore(path: db ?? CorpusPaths.defaultDatabasePath(), options: .readWrite)
         defer { store.close() }
-        let report = try DarwinCoreGlyphsSync.sync(into: store, bundlePath: bundle)
-        print("Synced \(report.symbolsSynced) SF Symbols from \(report.bundlePath)")
+        let normalized = scope.lowercased()
+        if normalized == "all" {
+            let full = try DarwinCoreGlyphsSync.syncAll(into: store, publicBundlePath: bundle)
+            for report in full.reports {
+                print("Synced \(report.symbolsSynced) \(report.scope) SF Symbols from \(report.bundlePath)")
+            }
+        } else {
+            let report = try DarwinCoreGlyphsSync.sync(into: store, bundlePath: bundle, scope: normalized)
+            print("Synced \(report.symbolsSynced) \(report.scope) SF Symbols from \(report.bundlePath)")
+        }
     }
 }
 
