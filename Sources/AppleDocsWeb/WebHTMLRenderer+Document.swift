@@ -1,6 +1,7 @@
 import AppleDocsContent
 import AppleDocsCore
 import AppleDocsOutput
+import Foundation
 
 extension WebHTMLRenderer {
     /// Renders a `/docs/<key>/` (and `/doc/<key>`) page matching Bun's layout: breadcrumbs, `<article class="doc-article">`
@@ -100,9 +101,25 @@ extension WebHTMLRenderer {
             return (parts, toc, false)
         }
         parts.append("<h1>\(escapeHTML(detail.document.title))</h1>")
-        let mdContext = WebMarkdownBlockRenderer.Context(documentKey: view.key.rawValue, sourceURL: view.sourceURL)
+        let extraRefDefs = WebMarkdownBlockRenderer.extractReferenceDefinitions(
+            from: view.sections.map {
+                $0.contentJSON.flatMap(StoredSectionContent.markdown(contentJSON:)) ?? $0.content
+            } + (detail.document.abstract.map { [$0] } ?? [])
+        )
+        let mdContext = WebMarkdownBlockRenderer.Context(
+            documentKey: view.key.rawValue,
+            sourceURL: view.sourceURL,
+            referenceDefinitions: extraRefDefs
+        )
         if let abstract = detail.document.abstract, !abstract.isEmpty {
-            parts.append("<p>\(WebMarkdownBlockRenderer.renderInline(abstract, context: mdContext))</p>")
+            let trimmedAbs = abstract.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedAbs.hasPrefix("* ") || trimmedAbs.hasPrefix("- ") || trimmedAbs.hasPrefix("1. ")
+                || trimmedAbs.contains("\n")
+            {
+                parts.append(WebMarkdownBlockRenderer.render(abstract, context: mdContext))
+            } else {
+                parts.append("<p>\(WebMarkdownBlockRenderer.renderInline(abstract, context: mdContext))</p>")
+            }
         }
         let decl = renderDeclarationSection(view)
         if !decl.html.isEmpty {

@@ -46,12 +46,63 @@ public enum WebCodeHighlighter: Sendable {
     ]
 
     /// Highlights `code` in `language` into `<pre class="shiki"><code class="language-...">…</code></pre>`.
-    /// Falls back to escaped plain text if the language is unknown or the block exceeds ``byteLimit``.
+    /// Supports `diff` line highlighting (`+`/`-`/`@@`), `AemiLexers` 22-language token highlighting, and
+    /// lightweight language heuristics for untagged code fences (C/ObjC/XML/Swift snippets in Apple Archive).
     public static func renderCodeBlock(_ code: String, language rawLanguage: String?) -> String {
         let langTag = (rawLanguage ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if langTag.lowercased() == "diff" {
+            return "<pre class=\"shiki\"><code class=\"language-diff\">\(renderDiff(code))</code></pre>"
+        }
+        let effectiveLang = langTag.isEmpty ? guessLanguage(for: code) : rawLanguage
         let cls = langTag.isEmpty ? "" : " class=\"language-\(XMLEscape.escaped(langTag))\""
-        let inner = highlightInnerHTML(code, language: rawLanguage)
+        let inner = highlightInnerHTML(code, language: effectiveLang)
         return "<pre class=\"shiki\"><code\(cls)>\(inner)</code></pre>"
+    }
+
+    private static func renderDiff(_ code: String) -> String {
+        code.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                let escaped = XMLEscape.escaped(String(line))
+                if line.hasPrefix("@@") {
+                    return "<span class=\"hl-c\">\(escaped)</span>"
+                }
+                if line.hasPrefix("+"), !line.hasPrefix("+++") {
+                    return "<span class=\"hl-g\">\(escaped)</span>"
+                }
+                if line.hasPrefix("-"), !line.hasPrefix("---") {
+                    return "<span class=\"hl-s\">\(escaped)</span>"
+                }
+                return escaped
+            }
+            .joined(separator: "\n")
+    }
+
+    /// Lightweight language heuristic for untagged code blocks (e.g. Apple Archive C/XML/Swift snippets).
+    /// Deliberately conservative: single-line URLs, CLI usage blocks, and plain text stay unhighlighted.
+    private static func guessLanguage(for code: String) -> String? {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 12, trimmed.count <= byteLimit else { return nil }
+        if trimmed.hasPrefix("<?xml") || trimmed.hasPrefix("<!ELEMENT") || trimmed.hasPrefix("<!ATTLIST")
+            || (trimmed.hasPrefix("<") && trimmed.contains("</") && trimmed.hasSuffix(">"))
+        {
+            return "xml"
+        }
+        if trimmed.contains("/*") && trimmed.contains("*/") && trimmed.contains(";") {
+            return "c"
+        }
+        if (trimmed.contains("OSErr ") || trimmed.contains("OSStatus ") || trimmed.contains("typedef ")
+            || trimmed.contains("#include ") || trimmed.contains("enum "))
+            && trimmed.contains(";")
+        {
+            return "c"
+        }
+        if (trimmed.contains("func ") || trimmed.contains("struct ") || trimmed.contains("protocol ")
+            || trimmed.contains("extension ") || trimmed.contains(".target("))
+            && (trimmed.contains("{") || trimmed.contains("("))
+        {
+            return "swift"
+        }
+        return nil
     }
 
     /// Returns escaped HTML with `<span class="hl-...">` token spans (no wrapping `<pre><code>`).

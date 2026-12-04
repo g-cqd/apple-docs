@@ -159,7 +159,7 @@ let package = Package(
         ),
         .target(
             name: "AppleDocsSetupDarwin",
-            dependencies: ["AppleDocsSetup", "AppleDocsStorage"],
+            dependencies: ["AppleDocsSetup", "AppleDocsStorage", .product(name: "Crypto", package: "swift-crypto")],
             path: "Sources/AppleDocsSetupDarwin",
             swiftSettings: strictSettings
         ),

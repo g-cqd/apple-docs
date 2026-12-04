@@ -47,5 +47,12 @@ struct WebMarkdownRenderingTests {
         #expect(archiveHTML.contains("<em>"))
         #expect(!archiveHTML.contains("&amp;nbsp;"))
         #expect(!archiveHTML.contains("&lt;p align="))
+
+        // Cross-section reference link definitions (SE-0486 style), diff highlighting, and @@FENCE cleanup
+        let diffHTML = WebCodeHighlighter.renderCodeBlock("+added\n-removed\n@@ -1,2 +1,2 @@", language: "diff")
+        #expect(diffHTML.contains(#"<span class="hl-g">+added</span>"#))
+        #expect(diffHTML.contains(#"<span class="hl-s">-removed</span>"#))
+        let legacyFence = WebHTMLRenderer.renderMarkdownFragment("Example: @@FENCE swift build @@/FENCE done.")
+        #expect(legacyFence.contains("<code>swift build</code>") && !legacyFence.contains("@@FENCE"))
     }
 }

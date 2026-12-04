@@ -4,27 +4,60 @@ import Foundation
 
 /// Full CommonMark + GFM Markdown-to-HTML renderer backed by `g-cqd/AemiMarkdown` and `AemiLexers`.
 ///
-/// Replaces ad-hoc line scanning with `AemiMarkdown`'s linear-time, spec-compliant CommonMark + GFM
-/// parser, adding:
-/// - `AemiLexers` semantic syntax highlighting (`.shiki span.hl-*`, zero inline `style=`, strict CSP safe).
+/// Features:
+/// - `AemiMarkdown`'s linear-time, spec-compliant CommonMark + GFM parser (including cross-section
+///   reference-style links `[label][ref]` / `[ref]` whose definitions live in another section).
+/// - `AemiLexers` semantic syntax highlighting (`.shiki span.hl-*`, zero inline `style=`, strict CSP safe),
+///   plus lightweight `diff` line highlighting (`diff-add` / `diff-del` / `diff-hunk`).
 /// - DocC callout asides (`> Note:`, `> Important:`, `> Tip:`, `> Experiment:`, `> Warning:`).
 /// - DocC `<doc:Page#Section>` and `<#placeholder#>` support.
-/// - Safe HTML stripping for raw HTML blocks/tags (GitHub README `<p align="center">`, `<br>`, comments)
-///   so raw HTML never leaks as `&lt;p align=...&gt;` and never bypasses XSS sanitization.
-/// - Safe relative link resolution (resolving `../...` against the current document's `sourceURL` or
-///   canonical corpus key, and rejecting `javascript:` / `data:` / `vbscript:` schemes).
-/// - Accessible responsive tables (`<div class="table-wrapper" tabindex="0" role="region" aria-label="Table">`
-///   with `<thead>` + `<tbody>`, per Chrome Modern Web Guidance).
+/// - Legacy Bun `@@FENCE ... @@/FENCE` artifact cleanup, HTML comment stripping, and raw HTML sanitization.
+/// - Safe relative link resolution against `sourceURL` or canonical corpus key.
+/// - Accessible responsive tables (`<div class="table-wrapper" tabindex="0" role="region" aria-label="Data table">`).
 enum WebMarkdownBlockRenderer {
     struct Context: Sendable {
         let documentKey: String?
         let sourceURL: String?
+        /// Document-wide Markdown reference link definitions (`[id]: url`) collected across all sections so
+        /// `[upcoming features][SE-0362]` in section 1 resolves when `[SE-0362]: https://…` is in section 10.
+        let referenceDefinitions: String
 
-        static let none = Self(documentKey: nil, sourceURL: nil)
+        init(documentKey: String? = nil, sourceURL: String? = nil, referenceDefinitions: String = "") {
+            self.documentKey = documentKey
+            self.sourceURL = sourceURL
+            self.referenceDefinitions = referenceDefinitions
+        }
+
+        static let none = Self()
+    }
+
+    /// Scans all section Markdown strings for CommonMark link reference definitions (`[label]: destination`).
+    static func extractReferenceDefinitions(from texts: [String]) -> String {
+        var defs: [String] = []
+        var seen: Set<String> = []
+        for text in texts where text.contains("]:") {
+            for rawLine in text.split(separator: "\n", omittingEmptySubsequences: true) {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                guard line.hasPrefix("["),
+                    let close = line.range(of: "]: "),
+                    close.lowerBound > line.index(after: line.startIndex)
+                else { continue }
+                let label = line[line.index(after: line.startIndex) ..< close.lowerBound].lowercased()
+                guard !label.contains("["), !label.contains("]"), seen.insert(label).inserted else { continue }
+                let rest = line[close.upperBound...].trimmingCharacters(in: .whitespaces)
+                guard !rest.isEmpty,
+                    rest.hasPrefix("http://") || rest.hasPrefix("https://") || rest.hasPrefix("/")
+                        || rest.hasPrefix("#") || rest.hasPrefix("<") || rest.hasPrefix(".")
+                        || rest.hasSuffix(".md")
+                else { continue }
+                defs.append(line)
+            }
+        }
+        return defs.joined(separator: "\n")
     }
 
     static func render(_ text: String, context: Context = .none) -> String {
-        let prepared = preprocess(text)
+        let prepared = attachReferenceDefinitions(preprocess(text), from: context)
         let document = MarkdownParser.parse(Array(prepared.utf8))
         var emitter = WebMarkdownHTMLEmitter(document: document, context: context)
         return emitter.render()
@@ -33,16 +66,24 @@ enum WebMarkdownBlockRenderer {
     static func renderInline(_ raw: some StringProtocol, context: Context = .none) -> String {
         let text = String(raw)
         guard !text.isEmpty else { return "" }
-        let prepared = preprocess(text)
+        let prepared = attachReferenceDefinitions(preprocess(text), from: context)
         let document = MarkdownParser.parse(Array(prepared.utf8))
         var emitter = WebMarkdownHTMLEmitter(document: document, context: context, inlineOnly: true)
         return emitter.render()
     }
 
-    /// Expands `<doc:Page#Section>` references, wraps bare Markdown link targets containing spaces
-    /// (`[text](a/b c)` → `[text](<a/b c>)` for CommonMark compatibility), and strips HTML comments.
+    private static func attachReferenceDefinitions(_ text: String, from context: Context) -> String {
+        guard !context.referenceDefinitions.isEmpty, text.contains("[") else { return text }
+        return text + "\n\n" + context.referenceDefinitions
+    }
+
+    /// Cleans legacy `@@FENCE` markers, strips HTML comments, expands `<doc:Page#Section>` references,
+    /// and wraps bare spaced link targets (`[t](a b)` → `[t](<a b>)`) for CommonMark compliance.
     private static func preprocess(_ text: String) -> String {
         var out = stripHTMLComments(text)
+        if out.contains("@@FENCE") || out.contains("@@/FENCE") {
+            out = cleanLegacyFenceMarkers(out)
+        }
         if out.contains("<doc:") {
             out = expandDocReferences(out)
         }
@@ -52,9 +93,26 @@ enum WebMarkdownBlockRenderer {
         return out
     }
 
-    /// CommonMark §6.3 forbids raw spaces inside bare `(dest)` unless wrapped in `<dest>`.
-    /// Wrapping bare destinations that contain spaces (and no quotes/newlines) preserves legacy
-    /// DocC/archive links like `[Title](swibtui/view oneiew)`.
+    /// Converts leaked Bun v31 HTML-converter `@@FENCE ... @@/FENCE` tokens into inline code spans.
+    private static func cleanLegacyFenceMarkers(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        var rest = Substring(text)
+        while let open = rest.range(of: "@@FENCE") {
+            out += rest[..<open.lowerBound]
+            let after = rest[open.upperBound...]
+            if let close = after.range(of: "@@/FENCE") {
+                let inner = after[..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+                out += inner.isEmpty ? "" : "`\(inner)`"
+                rest = after[close.upperBound...]
+            } else {
+                rest = after
+            }
+        }
+        out += rest
+        return out.replacing("@@/FENCE", with: "")
+    }
+
     private static func angleWrapSpacedDestinations(_ text: String) -> String {
         var out = ""
         out.reserveCapacity(text.count)
