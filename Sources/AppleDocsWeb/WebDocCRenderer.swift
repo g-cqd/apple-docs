@@ -37,8 +37,10 @@ enum WebDocCRenderer {
             if let resolved = token["_resolvedKey"].string, !resolved.isEmpty,
                 kind == "typeIdentifier" || kind == "attribute"
             {
-                let href = "/docs/\(WebHTMLRenderer.escapeHTML(WebDocPath.safeKey(resolved)))/"
-                out += "<a href=\"\(href)\" class=\"code-type-link\"><span class=\"decl-\(kind)\">\(escaped)</span></a>"
+                let href = WebDocPath.href(resolved)
+                let cssClass = kind == "typeIdentifier" ? "decl-type" : "decl-keyword"
+                out +=
+                    "<a href=\"\(WebHTMLRenderer.escapeHTML(href))\" class=\"code-type-link\"><span class=\"\(cssClass)\">\(escaped)</span></a>"
                 continue
             }
             switch kind {

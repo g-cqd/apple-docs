@@ -91,7 +91,7 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
             return "public, max-age=86400"
         }
         if path.hasPrefix("/docs/") {
-            return "public, max-age=86400, stale-while-revalidate=604800"
+            return "public, max-age=300, stale-while-revalidate=3600"
         }
         return path.hasPrefix("/api/") ? "public, max-age=60" : "public, max-age=300"
     }

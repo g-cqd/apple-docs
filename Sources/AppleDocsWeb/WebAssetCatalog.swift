@@ -31,6 +31,16 @@ enum WebAssetCatalog {
         )
     ]
 
+    /// Short content hash (8 hex chars) for `/assets/style.css?v=…` cache-busting across server upgrades.
+    static let styleVersion: String = {
+        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+        for byte in EmbeddedStylesheet.text.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 0x0000_0100_0000_01B3
+        }
+        return String(hash & 0xFFFF_FFFF, radix: 16)
+    }()
+
     static let searchWorker = Asset(
         contentType: "text/javascript; charset=utf-8",
         bytes: Array(EmbeddedSearchWorkerScript.text.utf8)

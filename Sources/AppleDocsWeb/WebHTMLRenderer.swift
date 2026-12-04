@@ -93,6 +93,7 @@ public enum WebHTMLRenderer: Sendable {
         )
         let extra = headExtra.isEmpty ? "" : "\n  \(headExtra)"
         let scriptTags = scripts.map { "<script src=\"/assets/\($0)\" defer></script>" }.joined(separator: "\n")
+        let cssHref = "/assets/style.css?v=\(WebAssetCatalog.styleVersion)"
         return """
             <!DOCTYPE html>
             <html lang="en" data-theme="auto" data-base="">
@@ -100,8 +101,8 @@ public enum WebHTMLRenderer: Sendable {
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <title>\(escapeHTML(title))</title>\(desc)\(seo)
-              <link rel="preload" href="/assets/style.css" as="style">
-              <link rel="stylesheet" href="/assets/style.css">
+              <link rel="preload" href="\(cssHref)" as="style">
+              <link rel="stylesheet" href="\(cssHref)">
               <link rel="search" type="application/opensearchdescription+xml" title="\(siteName)" href="/opensearch.xml">\(extra)
               <script src="/assets/core.js" defer></script>
             </head>
