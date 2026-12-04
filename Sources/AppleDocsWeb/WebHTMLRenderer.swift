@@ -92,19 +92,21 @@ public enum WebHTMLRenderer: Sendable {
             robots: robots
         )
         let extra = headExtra.isEmpty ? "" : "\n  \(headExtra)"
-        let scriptTags = scripts.map { "<script src=\"/assets/\($0)\" defer></script>" }.joined(separator: "\n")
-        let cssHref = "/assets/style.css?v=\(WebAssetCatalog.styleVersion)"
+        let scriptTags = scripts.map { "<script src=\"\(WebAssetCatalog.assetHref($0))\" defer></script>" }
+            .joined(separator: "\n")
+        let cssHref = WebAssetCatalog.assetHref("style.css")
+        let coreHref = WebAssetCatalog.assetHref("core.js")
         return """
             <!DOCTYPE html>
             <html lang="en" data-theme="auto" data-base="">
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <meta name="color-scheme" content="light dark">
               <title>\(escapeHTML(title))</title>\(desc)\(seo)
-              <link rel="preload" href="\(cssHref)" as="style">
               <link rel="stylesheet" href="\(cssHref)">
               <link rel="search" type="application/opensearchdescription+xml" title="\(siteName)" href="/opensearch.xml">\(extra)
-              <script src="/assets/core.js" defer></script>
+              <script src="\(coreHref)" defer></script>
             </head>
             <body>
             <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -151,15 +153,15 @@ public enum WebHTMLRenderer: Sendable {
           <nav class="site-nav">
             <a class="site-name" href="/">Apple Developer Docs</a>
             <div class="search-container">
-              <input class="search-input" type="search" role="combobox" aria-haspopup="listbox" placeholder="Search…" aria-label="Search documentation" autocomplete="off" aria-expanded="false" aria-controls="search-listbox" aria-activedescendant="" aria-autocomplete="list">
+              <input class="search-input" type="search" role="combobox" aria-haspopup="listbox" placeholder="Search… (/)" aria-label="Search documentation" autocomplete="off" enterkeyhint="search" aria-expanded="false" aria-controls="search-listbox" aria-activedescendant="" aria-autocomplete="list">
               <button class="search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
               <div class="search-dropdown" id="search-listbox" hidden></div>
-              <div id="header-search-status" aria-live="assertive" class="sr-only"></div>
+              <div id="header-search-status" aria-live="polite" class="sr-only"></div>
             </div>
             <fieldset class="theme-switcher" role="radiogroup" aria-label="Color scheme">
-              <button class="theme-option" type="button" role="radio" data-theme-value="light" aria-label="Light theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
-              <button class="theme-option" type="button" role="radio" data-theme-value="auto" aria-label="System theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" fill="currentColor"/><path d="M8 2.5A5.5 5.5 0 0 1 8 13.5" fill="currentColor"/></svg></button>
-              <button class="theme-option" type="button" role="radio" data-theme-value="dark" aria-label="Dark theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3 4.5 4.5 0 0 0 13 9.5z"/></svg></button>
+              <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-value="light" aria-label="Light theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
+              <button class="theme-option" type="button" role="radio" aria-checked="true" data-theme-value="auto" aria-label="System theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" fill="currentColor"/><path d="M8 2.5A5.5 5.5 0 0 1 8 13.5" fill="currentColor"/></svg></button>
+              <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-value="dark" aria-label="Dark theme"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3 4.5 4.5 0 0 0 13 9.5z"/></svg></button>
             </fieldset>
           </nav>
         </header>

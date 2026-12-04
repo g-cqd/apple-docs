@@ -75,10 +75,18 @@ extension WebHTTPResponder {
 
     private static func parseJSONStringArray(_ raw: String?) -> [String] {
         guard let raw, !raw.isEmpty, raw != "[]",
-            let root = try? AemiJSON.parse(Array(raw.utf8)).root,
-            let arr = root.array
+            let arr = try? AemiJSON.parse(Array(raw.utf8)).root.array
         else { return [] }
         return arr.compactMap(\.string)
+    }
+
+    private static func parseAvailabilityObject(_ raw: String?) -> JSONValue {
+        guard let raw, let obj = try? AemiJSON.parse(Array(raw.utf8)).root.object else { return .null }
+        return .object(
+            OrderedDictionary(
+                uniqueKeysWithValues: obj.compactMap { k, v in v.string.map { (k, JSONValue.string($0)) } }
+            )
+        )
     }
 
     private func handleAPISymbolItem(path: String, query: [String: String]) async -> ServerResponse {
@@ -217,20 +225,24 @@ extension WebHTTPResponder {
     }
 
     private static func symbolRowObject(_ row: SQLiteRow) throws(SQLiteError) -> JSONValue {
+        let categories = parseJSONStringArray(try row.optionalText(at: 2))
+        let keywords = parseJSONStringArray(try row.optionalText(at: 3))
+        let aliases = parseJSONStringArray(try row.optionalText(at: 4))
         var obj: OrderedDictionary<String, JSONValue> = [
             "name": .string(try row.text(at: 0)),
             "scope": .string(try row.text(at: 1)),
-            "categories_json": .string(try row.optionalText(at: 2) ?? "[]"),
-            "keywords_json": .string(try row.optionalText(at: 3) ?? "[]"),
-            "aliases_json": .string(try row.optionalText(at: 4) ?? "[]"),
-            "availability_json": (try row.optionalText(at: 5)).map(JSONValue.string) ?? .null
+            "categories": .array(categories.map(JSONValue.string)),
+            "keywords": .array(keywords.map(JSONValue.string)),
+            "aliases": .array(aliases.map(JSONValue.string)),
+            "availability": parseAvailabilityObject(try row.optionalText(at: 5))
         ]
         if let order = try row.optionalInteger(at: 6) { obj["order_index"] = .int(order) }
         if let cp = try row.optionalInteger(at: 7) {
             obj["codepoint"] = .int(cp)
             let hex = String(cp, radix: 16, uppercase: true)
-            let padded = hex.count < 4 ? String(repeating: "0", count: 4 - hex.count) + hex : hex
-            obj["codepoint_display"] = .string("U+\(padded)")
+            obj["codepoint_display"] = .string(
+                "U+\(hex.count < 4 ? String(repeating: "0", count: 4 - hex.count) + hex : hex)"
+            )
         }
         if let ver = try row.optionalText(at: 8) { obj["bundle_version"] = .string(ver) }
         return .object(obj)

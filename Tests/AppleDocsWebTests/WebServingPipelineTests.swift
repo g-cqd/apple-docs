@@ -52,7 +52,7 @@ struct WebServingPipelineTests {
         #expect(revalidated.body.isEmpty)
 
         let asset = await chain.respond(to: HTTPRequest(method: .get, path: "/assets/app.js"))
-        #expect(asset.head.headerFields[.cacheControl] == "public, max-age=86400")
+        #expect(asset.head.headerFields[.cacheControl] == "public, max-age=31536000, immutable")
         let missing = await chain.respond(to: HTTPRequest(method: .get, path: "/doc/none/here"))
         #expect(missing.head.headerFields[.cacheControl] == "no-store")
 

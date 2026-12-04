@@ -31,15 +31,29 @@ enum WebAssetCatalog {
         )
     ]
 
-    /// Short content hash (8 hex chars) for `/assets/style.css?v=…` cache-busting across server upgrades.
-    static let styleVersion: String = {
+    /// Short content hash (8 hex chars) for `/assets/<name>?v=…` cache-busting across upgrades.
+    static let styleVersion: String = contentHash(EmbeddedStylesheet.text)
+
+    /// Per-asset content hashes so JS & CSS files are served with `immutable` caching and bust on change.
+    static let assetVersions: [String: String] = assets.mapValues { contentHash($0.bytes) }
+
+    static func assetHref(_ name: String) -> String {
+        if let v = assetVersions[name] { return "/assets/\(name)?v=\(v)" }
+        return "/assets/\(name)"
+    }
+
+    private static func contentHash(_ text: String) -> String {
+        contentHash(Array(text.utf8))
+    }
+
+    private static func contentHash(_ bytes: [UInt8]) -> String {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in EmbeddedStylesheet.text.utf8 {
+        for byte in bytes {
             hash ^= UInt64(byte)
             hash &*= 0x0000_0100_0000_01B3
         }
         return String(hash & 0xFFFF_FFFF, radix: 16)
-    }()
+    }
 
     static let searchWorker = Asset(
         contentType: "text/javascript; charset=utf-8",
