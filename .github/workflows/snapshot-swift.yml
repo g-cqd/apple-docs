@@ -33,12 +33,13 @@ jobs:
       - name: Build · apple-docs (macOS arm64)
         run: swift build -c release --product apple-docs
 
-      - name: Extract · CoreGlyphs SF Symbols & Host Diagnostics
+      - name: Extract · CoreGlyphs SF Symbols, Apple Fonts DMGs & Host Diagnostics
         run: |
           BIN="$(swift build -c release --show-bin-path)/apple-docs"
-          mkdir -p darwin-assets
+          mkdir -p darwin-assets/resources
           "$BIN" setup doctor || true
-          "$BIN" setup sync-symbols --db darwin-assets/darwin-symbols.db
+          "$BIN" setup sync-symbols --db darwin-assets/darwin-assets.db
+          "$BIN" setup sync-fonts --db darwin-assets/darwin-assets.db --resources darwin-assets/resources
           tar --zstd -cf darwin-assets.tar.zst -C darwin-assets .
 
       - name: Upload · Darwin Assets Archive
@@ -83,12 +84,13 @@ jobs:
           BIN="$(swift build -c release --show-bin-path)/apple-docs"
           mkdir -p out/work out/dist out/snapshot
           tar --zstd -xf darwin-assets-in/darwin-assets.tar.zst -C out/work
-          cp out/work/darwin-symbols.db out/work/apple-docs-v1.db
+          cp out/work/darwin-assets.db out/work/apple-docs-v1.db
+          "$BIN" setup sync-fonts --no-download --db out/work/apple-docs-v1.db --resources out/work/resources
           "$BIN" sync --db out/work/apple-docs-v1.db
           "$BIN" consolidate --db out/work/apple-docs-v1.db
-          "$BIN" snapshot create out/snapshot/apple-docs-v1.tar.zst --db out/work/apple-docs-v1.db --compression zstd
+          "$BIN" snapshot create out/snapshot/apple-docs-v1.tar.zst --db out/work/apple-docs-v1.db --resources out/work/resources --compression zstd
           "$BIN" snapshot verify out/snapshot/apple-docs-v1.tar.zst
-          "$BIN" web build out/dist --db out/work/apple-docs-v1.db --precompress --max-pages 500000
+          "$BIN" web build out/dist --db out/work/apple-docs-v1.db --resources out/work/resources --precompress --max-pages 500000
           cp out/snapshot/apple-docs-v1.tar.zst.sha256 out/snapshot/SHA256SUMS.txt
 
       - name: Upload · Corpus Snapshot
