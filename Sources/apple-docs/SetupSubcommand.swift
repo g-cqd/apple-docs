@@ -12,6 +12,8 @@ struct SetupSubcommand: AsyncParsableCommand {
         subcommands: [
             SetupDoctorSubcommand.self,
             SetupSyncSymbolsSubcommand.self,
+            SetupPrerenderSymbolsSubcommand.self,
+            SetupStampCodepointsSubcommand.self,
             SetupSyncFontsSubcommand.self
         ],
         defaultSubcommand: SetupDoctorSubcommand.self
@@ -64,6 +66,78 @@ private struct SetupSyncSymbolsSubcommand: ParsableCommand {
         } else {
             let report = try DarwinCoreGlyphsSync.sync(into: store, bundlePath: bundle, scope: normalized)
             print("Synced \(report.symbolsSynced) \(report.scope) SF Symbols from \(report.bundlePath)")
+        }
+    }
+}
+
+// @dl:accept -- ArgumentParser subcommand declarations share the ParsableCommand shape
+private struct SetupPrerenderSymbolsSubcommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "prerender-symbols",
+        abstract: "Pre-render indexed SF Symbols (public + private, 9x3 weight x scale) into vector SVGs in-process."
+    )
+
+    @Option(name: .long, help: "Target Swift v1 corpus database path.")
+    var db: String?
+
+    @Option(name: .long, help: "Resources directory where symbols/<scope>/ SVGs are written.")
+    var resources: String?
+
+    @Option(name: .long, help: "Scope: all (default), public, or private.")
+    var scope = "all"
+
+    @Flag(name: .long, help: "Only render regular/medium SVGs instead of all 27 weight x scale variants.")
+    var regularOnly = false
+
+    @Flag(name: .long, help: "Wipe existing pre-rendered symbols directory before rendering.")
+    var reset = false
+
+    @Option(name: .long, help: "Parallel in-process worker count (default: CPU count).")
+    var concurrency: Int?
+
+    func run() async throws {
+        let store = try CorpusStore(path: db ?? CorpusPaths.defaultDatabasePath(), options: .readWrite)
+        defer { store.close() }
+        let report = try await DarwinSFSymbolPrerenderer.prerender(
+            from: store,
+            resourcesDirectory: resources ?? CorpusPaths.defaultResourcesDirectory(),
+            scope: scope,
+            regularOnly: regularOnly,
+            concurrency: concurrency ?? 8,
+            resetCache: reset
+        )
+        print(
+            "Pre-rendered SF Symbols: symbols=\(report.symbols), rendered=\(report.rendered), skipped=\(report.skipped), bitmap_only=\(report.bitmapOnly), unsupported=\(report.unsupported), partial_unsupported=\(report.partialUnsupported), failed=\(report.failed)"
+        )
+    }
+}
+
+// @dl:accept -- ArgumentParser subcommand declarations share the ParsableCommand shape
+private struct SetupStampCodepointsSubcommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "stamp-codepoints",
+        abstract: "Stamp Unicode PUA codepoints onto public SF Symbols using SF Symbols.app."
+    )
+
+    @Option(name: .long, help: "Target Swift v1 corpus database path.")
+    var db: String?
+
+    @Option(name: .long, help: "Optional explicit path to SF Symbols.app.")
+    var appPath: String?
+
+    @Flag(name: .long, help: "Re-stamp all public symbols even if codepoint is already populated.")
+    var force = false
+
+    func run() async throws {
+        let store = try CorpusStore(path: db ?? CorpusPaths.defaultDatabasePath(), options: .readWrite)
+        defer { store.close() }
+        let report = try await DarwinSFSymbolCodepointStamper.stamp(into: store, appPath: appPath, force: force)
+        if let app = report.appPath {
+            print(
+                "Stamped SF Symbol codepoints: stamped=\(report.stamped)/\(report.requested) (skipped=\(report.skipped), app=\(app) v\(report.appMajorVersion ?? 0))"
+            )
+        } else {
+            print("SF Symbols.app not found; skipped codepoint stamping.")
         }
     }
 }

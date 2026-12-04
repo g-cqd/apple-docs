@@ -12,25 +12,20 @@ let strictSettings: [SwiftSetting] = [
     .unsafeFlags(["-Xfrontend", "-warn-long-expression-type-checking=500"])
 ]
 
+let libProducts = [
+    "AppleDocsCore", "AppleDocsKernels", "AppleDocsStorage", "AppleDocsSearch",
+    "AppleDocsContent", "AppleDocsOutput", "AppleDocsSources", "AppleDocsPipeline",
+    "AppleDocsSetup", "AppleDocsCommands", "AppleDocsMCP", "AppleDocsWeb"
+]
+.map { Product.library(name: $0, targets: [$0]) }
+
 let package = Package(
     name: "apple-docs",
     platforms: [.macOS("15.6")],
     products: [
         .executable(name: "apple-docs", targets: ["apple-docs"]),
-        .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"]),
-        .library(name: "AppleDocsCore", targets: ["AppleDocsCore"]),
-        .library(name: "AppleDocsKernels", targets: ["AppleDocsKernels"]),
-        .library(name: "AppleDocsStorage", targets: ["AppleDocsStorage"]),
-        .library(name: "AppleDocsSearch", targets: ["AppleDocsSearch"]),
-        .library(name: "AppleDocsContent", targets: ["AppleDocsContent"]),
-        .library(name: "AppleDocsOutput", targets: ["AppleDocsOutput"]),
-        .library(name: "AppleDocsSources", targets: ["AppleDocsSources"]),
-        .library(name: "AppleDocsPipeline", targets: ["AppleDocsPipeline"]),
-        .library(name: "AppleDocsSetup", targets: ["AppleDocsSetup"]),
-        .library(name: "AppleDocsCommands", targets: ["AppleDocsCommands"]),
-        .library(name: "AppleDocsMCP", targets: ["AppleDocsMCP"]),
-        .library(name: "AppleDocsWeb", targets: ["AppleDocsWeb"])
-    ],
+        .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"])
+    ] + libProducts,
     dependencies: [
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "2929dafcee8a1077c5bb1330d23c5083e45d3939"),
         .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "e88dd4aa5ab4f968c02c1cca87e366693600ed44"),
@@ -49,6 +44,8 @@ let package = Package(
         ),
         .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "7155e3553aed1b8de17e2e214d32e2122d32f5dd"),
         .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "da58e5e54f82d9be8067d48c18e98da40c97e6a9"),
+        .package(url: "https://github.com/g-cqd/Abysm.git", revision: "dd3931bd6b23a86913dd8aec58c6789c9de08bfc"),
+        .package(url: "https://github.com/g-cqd/Obfuscation.git", revision: "54edf49d7d1ebd52036e8c808cde49934576ca3b"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
@@ -75,12 +72,7 @@ let package = Package(
             path: "Sources/AppleDocsKernelsProbe",
             swiftSettings: strictSettings
         ),
-        .target(
-            name: "AppleDocsCore",
-            dependencies: [],
-            path: "Sources/AppleDocsCore",
-            swiftSettings: strictSettings
-        ),
+        .target(name: "AppleDocsCore", dependencies: [], path: "Sources/AppleDocsCore", swiftSettings: strictSettings),
         .target(
             name: "AppleDocsStorage",
             dependencies: ["AppleDocsCore", "CSQLite", .product(name: "HTTPZstd", package: "AemiHTTP")],
@@ -159,7 +151,13 @@ let package = Package(
         ),
         .target(
             name: "AppleDocsSetupDarwin",
-            dependencies: ["AppleDocsSetup", "AppleDocsStorage", .product(name: "Crypto", package: "swift-crypto")],
+            dependencies: [
+                "AppleDocsSetup", "AppleDocsStorage",
+                .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "HTTPDeflate", package: "AemiHTTP"),
+                .product(name: "Abysm", package: "Abysm", condition: .when(platforms: [.macOS])),
+                .product(name: "Obfuscation", package: "Obfuscation", condition: .when(platforms: [.macOS]))
+            ],
             path: "Sources/AppleDocsSetupDarwin",
             swiftSettings: strictSettings
         ),
@@ -229,8 +227,7 @@ let package = Package(
         .testTarget(
             name: "AppleDocsCoreTests",
             dependencies: [
-                "AppleDocsCore", "AppleDocsOutput", "AppleDocsSetup",
-                "AppleDocsSetupDarwin", "AppleDocsStorage"
+                "AppleDocsCore", "AppleDocsOutput", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsStorage"
             ],
             path: "Tests/AppleDocsCoreTests",
             swiftSettings: strictSettings
@@ -267,8 +264,7 @@ let package = Package(
             name: "AppleDocsSetupTests",
             dependencies: [
                 "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput", "AppleDocsPipeline",
-                "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsSources",
-                "AppleDocsStorage"
+                "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsSources", "AppleDocsStorage"
             ],
             path: "Tests/AppleDocsSetupTests",
             swiftSettings: strictSettings

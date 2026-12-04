@@ -176,22 +176,54 @@ public enum AssetRenderService: Sendable {
     }
 
     private static func styleSVG(_ svg: String, size: Int, color: String, background: String) -> String {
-        var styled =
-            svg
-            .replacing("width=\"128\"", with: "width=\"\(size)\"")
-            .replacing("height=\"128\"", with: "height=\"\(size)\"")
-            .replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
-        if background != "transparent",
-            let openEnd = styled.range(
+        var styled = replaceSVGSize(in: svg, size: size)
+        styled = replaceVisibleBlackFill(in: styled, color: color)
+        if background != "transparent" {
+            let bgRect = "<rect width=\"100%\" height=\"100%\" fill=\"\(background)\"/>"
+            if let defsClose = styled.range(of: "</defs>") {
+                styled.insert(contentsOf: bgRect, at: defsClose.upperBound)
+            } else if let openEnd = styled.range(
                 of: ">",
                 range: styled.range(of: "<svg").map { $0.upperBound ..< styled.endIndex }
-            )
-        {
-            styled.insert(
-                contentsOf: "<rect width=\"100%\" height=\"100%\" fill=\"\(background)\"/>",
-                at: openEnd.upperBound
-            )
+            ) {
+                styled.insert(contentsOf: bgRect, at: openEnd.upperBound)
+            }
         }
         return styled
+    }
+
+    private static func replaceSVGSize(in svg: String, size: Int) -> String {
+        guard let svgStart = svg.range(of: "<svg"),
+            let tagEnd = svg.range(of: ">", range: svgStart.upperBound ..< svg.endIndex)
+        else { return svg }
+        var tag = String(svg[svgStart.lowerBound ..< tagEnd.upperBound])
+        tag = replaceAttr(in: tag, name: "width", value: "\(size)")
+        tag = replaceAttr(in: tag, name: "height", value: "\(size)")
+        return svg[..<svgStart.lowerBound] + tag + svg[tagEnd.upperBound...]
+    }
+
+    private static func replaceAttr(in tag: String, name: String, value: String) -> String {
+        let prefix = " \(name)=\""
+        guard let start = tag.range(of: prefix),
+            let end = tag.range(of: "\"", range: start.upperBound ..< tag.endIndex)
+        else { return tag }
+        return tag[..<start.upperBound] + value + tag[end.lowerBound...]
+    }
+
+    /// Replaces `fill="#000000"` outside `<mask>…</mask>` so luminance cut-out geometry (`fill="#000"` / `#000000`)
+    /// is never recolored when tinting the visible glyph.
+    private static func replaceVisibleBlackFill(in svg: String, color: String) -> String {
+        var out = ""
+        out.reserveCapacity(svg.utf8.count)
+        var cursor = svg.startIndex
+        while let maskStart = svg.range(of: "<mask", range: cursor ..< svg.endIndex),
+            let maskEnd = svg.range(of: "</mask>", range: maskStart.upperBound ..< svg.endIndex)
+        {
+            out += svg[cursor ..< maskStart.lowerBound].replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
+            out += svg[maskStart.lowerBound ..< maskEnd.upperBound]
+            cursor = maskEnd.upperBound
+        }
+        out += svg[cursor...].replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
+        return out
     }
 }
