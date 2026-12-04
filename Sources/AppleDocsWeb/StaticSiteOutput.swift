@@ -1,4 +1,6 @@
 import Foundation
+import HTTPDeflate
+import HTTPZstd
 
 #if canImport(Darwin)
     import Darwin
@@ -19,11 +21,18 @@ struct StaticSiteOutput: Sendable {
     let staging: URL
     /// Rewrites root-relative links in written HTML under the site's base path.
     let site: WebSiteConfiguration
+    /// When `true`, writes `.zst` and `.gz` precompressed sidecars beside compressible files >= 512 bytes.
+    let precompress: Bool
+
+    private static let compressibleExtensions: Set<String> = [
+        "html", "css", "js", "json", "xml", "svg", "txt", "md"
+    ]
 
     init(
         outputDirectory: String,
         markerFileName: String,
-        site: WebSiteConfiguration
+        site: WebSiteConfiguration,
+        precompress: Bool = false
     ) throws(StaticSiteBuilder.BuildError) {
         let final = URL(fileURLWithPath: outputDirectory, isDirectory: true).standardizedFileURL
         let fm = FileManager.default
@@ -47,6 +56,7 @@ struct StaticSiteOutput: Sendable {
         self.final = final
         self.staging = staging
         self.site = site
+        self.precompress = precompress
     }
 
     /// Writes `bytes` at `relativePath` (validated: no absolute paths, no `.`/`..` segments) inside staging.
@@ -56,14 +66,32 @@ struct StaticSiteOutput: Sendable {
             segments.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\0") })
         else { throw .unsafePath(relativePath) }
         let url = staging.appendingPathComponent(relativePath)
+        let buffer = Array(bytes)
         do {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            try Data(bytes).write(to: url)
+            try Data(buffer).write(to: url)
+            if precompress, buffer.count >= 512,
+                Self.compressibleExtensions.contains(url.pathExtension.lowercased())
+            {
+                try writeSidecars(for: buffer, nextTo: url)
+            }
         } catch {
             throw .io("\(relativePath): \(error.localizedDescription)")
+        }
+    }
+
+    private func writeSidecars(for plain: [UInt8], nextTo url: URL) throws {
+        if let zstd = try? Zstd.compress(plain, level: 6), zstd.count < plain.count {
+            try Data(zstd).write(to: URL(fileURLWithPath: url.path + ".zst"))
+        }
+        var gzipped: [UInt8] = []
+        var deflator = GzipDeflator()
+        deflator.pump(plain, appendingTo: &gzipped, flush: .finish)
+        if !gzipped.isEmpty, gzipped.count < plain.count {
+            try Data(gzipped).write(to: URL(fileURLWithPath: url.path + ".gz"))
         }
     }
 

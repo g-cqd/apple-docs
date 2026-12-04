@@ -1,0 +1,31 @@
+[Unit]
+Description=Apple Docs Swift Web Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=apple-docs
+ExecStart=/usr/local/bin/apple-docs web serve --host 127.0.0.1 --port 3134 --db /var/lib/apple-docs/apple-docs-v1.db --base-url https://apple-docs.everest.mt --trust-cloudflare-ip --rate-limit 300
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/lib/apple-docs
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=1G
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

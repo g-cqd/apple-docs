@@ -64,6 +64,9 @@ private struct WebBuildSubcommand: AsyncParsableCommand {
     @Option(name: .long, help: "Override corpus database path.")
     var db: String?
 
+    @Flag(name: .long, help: "Emit .zst and .gz precompressed sidecars beside static files.")
+    var precompress = false
+
     func run() async throws {
         let report = try await StaticSiteBuilder.build(
             databasePath: db ?? CorpusPaths.defaultDatabasePath(),
@@ -73,7 +76,8 @@ private struct WebBuildSubcommand: AsyncParsableCommand {
                 limit: maxPages,
                 site: WebSiteConfiguration(baseURL: baseURL),
                 resourcesDirectory: resources,
-                concurrency: concurrency
+                concurrency: concurrency,
+                precompress: precompress
             )
         )
         print("Built static site in \(report.outputDirectory)")
