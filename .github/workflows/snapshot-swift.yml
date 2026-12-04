@@ -64,8 +64,24 @@ jobs:
         with:
           swift-version: "6.4.2"
 
+      - name: Cache · SwiftPM Build Restore
+        id: swift-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-xcode27-arm64-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            swift-build-xcode27-arm64-
+
       - name: Build · apple-docs (macOS arm64)
         run: swift build -c release --product apple-docs
+
+      - name: Cache · SwiftPM Build Save
+        if: steps.swift-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-xcode27-arm64-${{ hashFiles('Package.resolved') }}
 
       - name: Extract · CoreGlyphs SF Symbols, Apple Fonts DMGs & Host Diagnostics
         run: |
@@ -103,7 +119,7 @@ jobs:
       - name: Setup · System Dependencies
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends libsqlite3-dev librsvg2-bin libharfbuzz-bin zstd
+          apt-get install -y -qq --no-install-recommends ca-certificates curl libsqlite3-dev librsvg2-bin libharfbuzz-bin zstd
 
       - name: Download · Darwin Assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -111,8 +127,24 @@ jobs:
           name: darwin-assets
           path: darwin-assets-in
 
+      - name: Cache · SwiftPM Build Restore
+        id: swift-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-Linux-x86_64-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            swift-build-Linux-x86_64-
+
       - name: Build · apple-docs (Linux x86_64)
         run: swift build -c release --product apple-docs
+
+      - name: Cache · SwiftPM Build Save
+        if: steps.swift-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-Linux-x86_64-${{ hashFiles('Package.resolved') }}
 
       - name: Crawl & Pack · Corpus Snapshot + Static Site
         env:
@@ -178,6 +210,15 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends libsqlite3-dev zstd
 
+      - name: Cache · SwiftPM Build Restore
+        id: swift-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-${{ matrix.label }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            swift-build-${{ matrix.label }}-
+
       - name: Build & Archive · apple-docs
         env:
           LABEL: ${{ matrix.label }}
@@ -188,6 +229,13 @@ jobs:
           cp "$BIN" dist/apple-docs
           tar -czf "apple-docs-${LABEL}.tar.gz" -C dist apple-docs
           sha256sum "apple-docs-${LABEL}.tar.gz" > "apple-docs-${LABEL}.tar.gz.sha256"
+
+      - name: Cache · SwiftPM Build Save
+        if: steps.swift-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-${{ matrix.label }}-${{ hashFiles('Package.resolved') }}
 
       - name: Upload · Binary Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -221,6 +269,15 @@ jobs:
         with:
           swift-version: "6.4.2"
 
+      - name: Cache · SwiftPM Build Restore
+        id: swift-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-${{ matrix.label }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            swift-build-${{ matrix.label }}-
+
       - name: Build & Archive · apple-docs
         env:
           LABEL: ${{ matrix.label }}
@@ -231,6 +288,13 @@ jobs:
           cp "$BIN" dist/apple-docs
           tar -czf "apple-docs-${LABEL}.tar.gz" -C dist apple-docs
           shasum -a 256 "apple-docs-${LABEL}.tar.gz" > "apple-docs-${LABEL}.tar.gz.sha256"
+
+      - name: Cache · SwiftPM Build Save
+        if: steps.swift-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-${{ matrix.label }}-${{ hashFiles('Package.resolved') }}
 
       - name: Upload · Binary Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
