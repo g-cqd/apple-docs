@@ -89,7 +89,7 @@ jobs:
     name: Crawl & Pack · Corpus Snapshot · Linux
     runs-on: ubuntu-24.04
     container:
-      image: swift:6.4.2-noble
+      image: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
     needs: [plan, extract-macos]
     timeout-minutes: 180
     steps:
@@ -149,7 +149,7 @@ jobs:
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     container:
-      image: swift:6.4.2-noble
+      image: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
     timeout-minutes: 45
     steps:
       - name: Setup · Check Out Sources
