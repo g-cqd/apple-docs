@@ -14,7 +14,8 @@ struct SetupSubcommand: AsyncParsableCommand {
             SetupSyncSymbolsSubcommand.self,
             SetupPrerenderSymbolsSubcommand.self,
             SetupStampCodepointsSubcommand.self,
-            SetupSyncFontsSubcommand.self
+            SetupSyncFontsSubcommand.self,
+            SetupOptimizeSectionsSubcommand.self
         ],
         defaultSubcommand: SetupDoctorSubcommand.self
     )
@@ -176,5 +177,41 @@ private struct SetupSyncFontsSubcommand: AsyncParsableCommand {
         for failure in report.failures {
             print("warning: \(failure)")
         }
+    }
+}
+
+// @dl:accept -- ArgumentParser subcommand declarations share the ParsableCommand shape
+private struct SetupOptimizeSectionsSubcommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "optimize-sections",
+        abstract: "Train a shared Zstandard dictionary and recompress document_sections (typically ~23% smaller)."
+    )
+
+    @Option(name: .long, help: "Target Swift v1 corpus database path.")
+    var db: String?
+
+    @Option(name: .long, help: "Dictionary size budget in bytes (default: 112640).")
+    var dictBytes = 112_640
+
+    @Option(name: .long, help: "Number of section samples used to train the dictionary (default: 4000).")
+    var samples = 4_000
+
+    @Flag(name: .long, help: "Run SQLite VACUUM after recompression to reclaim freed pages on disk.")
+    var vacuum = false
+
+    func run() throws {
+        let store = try CorpusStore(path: db ?? CorpusPaths.defaultDatabasePath(), options: .readWrite)
+        defer { store.close() }
+        let report = try store.recompressSectionsWithTrainedDictionary(
+            sampleLimit: samples,
+            dictBytes: dictBytes
+        )
+        if vacuum { try store.connection.execute("VACUUM") }
+        let savedPct =
+            report.bytesBefore > 0
+            ? Int(((1.0 - Double(report.bytesAfter) / Double(report.bytesBefore)) * 1000.0).rounded()) : 0
+        print(
+            "Optimized document_sections: rows=\(report.rowsProcessed), dict=\(report.dictBytes)B (id=\(report.dictID)), bytes=\(report.bytesBefore)->\(report.bytesAfter) (\(savedPct / 10).\(savedPct % 10)% smaller)"
+        )
     }
 }

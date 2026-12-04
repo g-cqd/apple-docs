@@ -1,9 +1,12 @@
+import AemiSearch
 import AppleDocsKernels
 import AppleDocsStorage
 import Foundation
 
-/// Bun's semantic candidate retrieval (`semanticCandidates` in `search/semantic.js`): Hamming shortlist over sign
-/// bits, then (chunk mode) int8 dot-product rescoring, best chunk per document, top `topK` by score.
+/// Semantic candidate retrieval: asymmetric 4-bit query × 1-bit document BBQ/RaBitQ shortlist
+/// (default, powered by `AemiSearch.BinaryVectorScorer.shortlistAsymmetric4Bit`; +12 pts Recall@10
+/// over symmetric Hamming with zero re-indexing; `APPLE_DOCS_BBQ=off` reverts to symmetric Hamming),
+/// followed by int8 dot-product rescoring, best chunk per document, and top `topK` by score.
 enum SemanticCandidates {
     struct Candidate {
         let documentID: Int64
@@ -25,22 +28,31 @@ enum SemanticCandidates {
         on connection: SQLiteConnection
     ) -> [Candidate] {
         guard vector.count == store.dimensions else { return [] }
+        let environment = ProcessInfo.processInfo.environment
+        let useBBQ = environment["APPLE_DOCS_BBQ"] != "off"
         let queryBits = quantize(vector, dimensions: store.dimensions)
         let bitCount = Double(store.byteWidth * 8)
+
         guard store.mode == .chunk else {
-            return shortlist(queryBits, store: store, size: topK)
-                .map { entry in
-                    Candidate(
-                        documentID: store.documentIDs[entry.index],
-                        distance: entry.distance,
-                        score: 1 - Double(entry.distance) / bitCount,
-                        bits: store.bits(at: entry.index)
-                    )
-                }
+            return legacyCandidates(
+                query: vector,
+                queryBits: queryBits,
+                store: store,
+                topK: topK,
+                useBBQ: useBBQ,
+                bitCount: bitCount
+            )
         }
-        let environment = ProcessInfo.processInfo.environment
         let shortlistSize = clamp(environment["APPLE_DOCS_SEMANTIC_SHORTLIST"], fallback: 200, range: 16 ... 5_000)
-        let entries = shortlist(queryBits, store: store, size: shortlistSize)
+        let entries: [Entry] =
+            if useBBQ {
+                shortlistBBQ(vector, store: store, size: shortlistSize)
+                    .map {
+                        Entry(index: $0.index, distance: hamming(queryBits[...], store.bits(at: $0.index)))
+                    }
+            } else {
+                shortlist(queryBits, store: store, size: shortlistSize)
+            }
         let int8 =
             environment["APPLE_DOCS_RESCORE"] == "off"
             ? [:] : int8Vectors(entries.map { store.chunkIDs[$0.index] }, on: connection)
@@ -69,6 +81,37 @@ enum SemanticCandidates {
             )
         }
         return Array(JSArraySort.sorted(candidates) { $1.score - $0.score }.prefix(topK))
+    }
+
+    private static func legacyCandidates(
+        query vector: [Float],
+        queryBits: [UInt8],
+        store: ChunkVectorStore,
+        topK: Int,
+        useBBQ: Bool,
+        bitCount: Double
+    ) -> [Candidate] {
+        if useBBQ {
+            return shortlistBBQ(vector, store: store, size: topK)
+                .map { entry in
+                    let bits = store.bits(at: entry.index)
+                    return Candidate(
+                        documentID: store.documentIDs[entry.index],
+                        distance: hamming(queryBits[...], bits),
+                        score: Double(entry.score),
+                        bits: bits
+                    )
+                }
+        }
+        return shortlist(queryBits, store: store, size: topK)
+            .map { entry in
+                Candidate(
+                    documentID: store.documentIDs[entry.index],
+                    distance: entry.distance,
+                    score: 1 - Double(entry.distance) / bitCount,
+                    bits: store.bits(at: entry.index)
+                )
+            }
     }
 
     /// `quantizeTo`: bit `i` set when component `i` is `>= 0` (dispatched through `AppleDocsKernels` SIMD).

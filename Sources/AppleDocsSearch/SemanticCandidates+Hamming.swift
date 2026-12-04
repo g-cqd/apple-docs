@@ -1,11 +1,29 @@
+import AemiSearch
 import AppleDocsKernels
 
-/// Single-pass SIMD Hamming shortlist over ``ChunkVectorStore``: tile-wise `adk_hamming_batch` (NEON `vcntq_u8` /
-/// AVX2 `vpshufb` / SSE4.2 `popcntq`) into a tiny L1-resident tile buffer (`4,096 × UInt16` = 8 KiB) + monotonic
-/// bucket cutoff, avoiding the 3.9 MiB `[UInt16]` heap allocation + `_platform_bzero` + second 983k-row pass while
-/// preserving exact `(distance, index)` tie-breaking.
+/// Single-pass SIMD shortlist over ``ChunkVectorStore``:
+/// - **Asymmetric 4×1-bit BBQ/RaBitQ shortlist (`shortlistBBQ`)**: delegates directly to
+///   `AemiSearch.BinaryVectorScorer.shortlistAsymmetric4Bit` (backed by `AemiKernels.rabitqScan4`
+///   64-byte NEON/AVX2/SSE4.2 bit-plane scan, +12 pts Recall@10 over symmetric Hamming with zero re-indexing).
+/// - **Symmetric 1-bit Hamming shortlist (`shortlist`)**: preserved for `APPLE_DOCS_BBQ=off` and parity testing.
 extension SemanticCandidates {
     private static let tileRows = 4_096
+
+    /// Top `size` entries of `store` by asymmetric 4-bit query × 1-bit document BBQ score (descending),
+    /// ties broken by ascending `index`.
+    static func shortlistBBQ(
+        _ query: [Float],
+        store: ChunkVectorStore,
+        size: Int
+    ) -> [BinaryVectorScorer.AsymmetricHit] {
+        BinaryVectorScorer.shortlistAsymmetric4Bit(
+            query: query,
+            packedCodes: store.packed,
+            docPopcounts: store.popcounts,
+            dimensions: store.dimensions,
+            topK: size
+        )
+    }
 
     /// Top `size` entries of `store` by Hamming distance to `queryBits`, ties broken by ascending `index`.
     static func shortlist(_ queryBits: [UInt8], store: ChunkVectorStore, size: Int) -> [Entry] {
@@ -21,9 +39,7 @@ extension SemanticCandidates {
         queryBits.withUnsafeBufferPointer { qBuf in
             store.packed.withUnsafeBufferPointer { pBuf in
                 tile.withUnsafeMutableBufferPointer { tBuf in
-                    guard let qBase = qBuf.baseAddress,
-                        let pBase = pBuf.baseAddress,
-                        let tBase = tBuf.baseAddress
+                    guard let qBase = qBuf.baseAddress, let pBase = pBuf.baseAddress, let tBase = tBuf.baseAddress
                     else { return }
                     var cursor = 0
                     while cursor < store.count {

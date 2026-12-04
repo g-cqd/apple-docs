@@ -22,6 +22,7 @@ public final class CorpusStore {
         }
         self.connection = conn
         self.ownsConnection = true
+        _ = Self.registerPersistedSectionDictionary(from: conn)
         if options.mode == .readWriteCreate { try migrateBodyIndexIfNeeded() }
     }
 
@@ -29,6 +30,7 @@ public final class CorpusStore {
     public init(borrowing connection: SQLiteConnection) {
         self.connection = connection
         self.ownsConnection = false
+        _ = Self.registerPersistedSectionDictionary(from: connection)
     }
 
     /// Closes the underlying connection (when this store opened it).

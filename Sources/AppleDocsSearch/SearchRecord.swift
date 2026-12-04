@@ -29,6 +29,8 @@ public struct SearchRecord: Sendable, Equatable {
     public var language: String?
     /// FTS title tier (`0` exact … `3` match), when the query computed one.
     public var tier: Int?
+    /// Raw SQLite FTS5 `bm25(...)` score (negative; more negative = stronger BM25 match), when computed.
+    public var bm25Rank: Double?
 
     /// The `SELECT` list (`d` = documents, `r` = roots) decoded by ``init(row:offset:)``.
     static let columns = """
@@ -41,7 +43,13 @@ public struct SearchRecord: Sendable, Equatable {
     static let columnCount = 22
 
     /// Decodes ``columns`` starting at `offset`.
-    init(row: SQLiteRow, offset: Int = 0, id: Int64? = nil, tier: Int? = nil) throws(SQLiteError) {
+    init(
+        row: SQLiteRow,
+        offset: Int = 0,
+        id: Int64? = nil,
+        tier: Int? = nil,
+        bm25Rank: Double? = nil
+    ) throws(SQLiteError) {
         func text(_ index: Int) throws(SQLiteError) -> String? { try row.optionalText(at: offset + index) }
         func flag(_ index: Int) throws(SQLiteError) -> Bool { (try row.optionalInteger(at: offset + index) ?? 0) != 0 }
         // @dl:disable -- column-by-column decode of RESULT_COLUMNS
@@ -69,6 +77,7 @@ public struct SearchRecord: Sendable, Equatable {
         self.docKind = try text(20)
         self.language = try text(21)
         self.tier = tier
+        self.bm25Rank = bm25Rank
         // @dl:enable
     }
 }

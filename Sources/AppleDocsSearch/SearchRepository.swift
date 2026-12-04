@@ -34,7 +34,11 @@ public enum SearchRepository {
         bindings["$raw"] = .text(raw)
         return try connection.query(sql, named: bindings)
             .map { row throws(SQLiteError) in
-                try SearchRecord(row: row, tier: Int(try row.integer(at: SearchRecord.columnCount)))
+                try SearchRecord(
+                    row: row,
+                    tier: Int(try row.integer(at: SearchRecord.columnCount)),
+                    bm25Rank: (try? row.optionalColumn(at: SearchRecord.columnCount + 1, as: Double.self)) ?? nil
+                )
             }
     }
 
