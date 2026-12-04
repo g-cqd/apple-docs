@@ -117,16 +117,6 @@ struct WebBunParityTests {
         #expect(mdResp.head.headerFields[.contentType]?.contains("text/markdown") == true)
         #expect(String(decoding: mdResp.body, as: UTF8.self).contains("# NavigationStack"))
 
-        // AemiLexers zero-inline-style syntax highlighting (strict CSP safe)
-        let highlighted = WebCodeHighlighter.renderCodeBlock(
-            #"@MainActor struct Demo: View { let s = "hi" }"#,
-            language: "swift"
-        )
-        #expect(highlighted.contains(#"<pre class="shiki"><code class="language-swift">"#))
-        #expect(highlighted.contains(#"<span class="hl-k">struct</span>"#))
-        #expect(highlighted.contains(#"<span class="hl-s">&quot;hi&quot;</span>"#))
-        #expect(!highlighted.contains("style="))
-
         // Search worker & Bun interactive client bundles served
         let worker = await get(responder, "/worker/search-worker.js")
         #expect(worker.head.status == .ok)
@@ -148,6 +138,45 @@ struct WebBunParityTests {
         let ready = await get(responder, "/readyz")
         #expect(ready.head.status == .ok)
         #expect(String(decoding: ready.body, as: UTF8.self).contains("\"ready\":true"))
+    }
+
+    @Test("highlights code with AemiLexers and renders Swift Book Markdown cleanly")
+    func highlightingAndSwiftBookMarkdown() {
+        let highlighted = WebCodeHighlighter.renderCodeBlock(
+            #"@MainActor struct Demo: View { let s = "hi" }"#,
+            language: "swift"
+        )
+        #expect(highlighted.contains(#"<pre class="shiki"><code class="language-swift">"#))
+        #expect(highlighted.contains(#"<span class="hl-k">struct</span>"#))
+        #expect(highlighted.contains(#"<span class="hl-s">&quot;hi&quot;</span>"#))
+        #expect(!highlighted.contains("style="))
+
+        let swiftBookMD = """
+            <!--
+            - test: `sample`
+            ```swift
+            let hidden = 1
+            ```
+            -->
+
+            > Note: See <doc:TheBasics#Type-Safety-and-Type-Inference> and [`assert(_:)`](https://developer.apple.com/documentation/swift/assert).
+            >
+            > ```swift
+            > let x = <#value#>
+            > ```
+            """
+        let renderedMD = WebHTMLRenderer.renderMarkdownFragment(swiftBookMD)
+        #expect(!renderedMD.contains("hidden"))
+        #expect(!renderedMD.contains("&lt;!--"))
+        #expect(renderedMD.contains("<aside><p><strong>Note:</strong></p>"))
+        #expect(renderedMD.contains("The Basics — Type Safety and Type Inference"))
+        #expect(
+            renderedMD.contains(
+                #"<a href="https://developer.apple.com/documentation/swift/assert" rel="noopener noreferrer"><code>assert(_:)</code></a>"#
+            )
+        )
+        #expect(renderedMD.contains(#"<span class="placeholder">value</span>"#))
+        #expect(renderedMD.contains(#"<span class="hl-k">let</span>"#))
     }
 
     @Test("serves /api/filters, /api/search Bun shape, /api/symbols/*, /api/fonts/*, and /data/*")
