@@ -39,8 +39,11 @@ final class WebDataCache: Sendable {
         let built = try await reader.withConnection { conn in
             try Self.buildSearchArtifacts(on: conn)
         }
-        mutex.withLock { $0.searchArtifacts = built }
-        return built
+        return mutex.withLock { state in
+            if let cached = state.searchArtifacts { return cached }
+            state.searchArtifacts = built
+            return built
+        }
     }
 
     func frameworkTreeEntry(
@@ -55,17 +58,18 @@ final class WebDataCache: Sendable {
         }
         guard let built else { return nil }
         let entry = FrameworkTreeEntry(hash: Self.shortSHA256(built), bytes: built)
-        mutex.withLock { state in
-            if state.frameworkTrees[slug] == nil {
-                state.frameworkTreeOrder.append(slug)
-                if state.frameworkTreeOrder.count > maxTrees {
-                    let evicted = state.frameworkTreeOrder.removeFirst()
-                    state.frameworkTrees.removeValue(forKey: evicted)
-                }
+        return mutex.withLock { state in
+            if let existing = state.frameworkTrees[slug] {
+                return existing
+            }
+            state.frameworkTreeOrder.append(slug)
+            if state.frameworkTreeOrder.count > maxTrees {
+                let evicted = state.frameworkTreeOrder.removeFirst()
+                state.frameworkTrees.removeValue(forKey: evicted)
             }
             state.frameworkTrees[slug] = entry
+            return entry
         }
-        return entry
     }
 
     func frameworkTree(slug: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {

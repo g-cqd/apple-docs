@@ -1,0 +1,27 @@
+# Threat Model
+
+This document states the inputs `apple-docs` accepts, how far each input is trusted, the limits enforced on untrusted inputs, and the executable tests that verify each limit. It is checked automatically by `swift-ci` (`ThreatModelCheck`).
+
+## Trust boundaries
+
+- **CLI & document keys (`AppleDocsCore`)**: canonicalizes and rejects traversal, control bytes, empty segments, and oversized keys before any filesystem or database query runs.
+- **MCP stdio & Streamable HTTP (`AppleDocsMCP` + `g-cqd/AemiHTTP` / `AemiMCP`)**: enforces default-deny `Origin` allowlists on HTTP, rejects JSON-RPC batches, caps request body size, bounds heavy-render concurrency via `AsyncPermitPool`, and projects responses strictly through `AppleDocsOutput` DTO allowlists.
+- **Web SSR, JSON API & static export (`AppleDocsWeb`)**: escapes every corpus interpolation (`WebHTMLRenderer` / `WebMarkdownBlockRenderer`), sets strict `Content-Security-Policy` headers (with `sandbox` on standalone SVGs), enforces bounded per-IP rate limiting and bounded `/metrics` route labels, and writes static exports atomically into marker-verified directories.
+- **Snapshot archives & asset rendering (`AppleDocsSetup` + `AppleDocsCommands`)**: verifies SHA-256 sidecars before inspecting archive members, enforces an allowlist of top-level entries, rejects symlinks/hardlinks/`..` traversal and size bombs, enforces root containment via `ArchiveSafetyValidator.resolveContainedPath`, and runs external tools (`tar`, `hdiutil`, `pkgutil`, `hb-view`) via `ScrubbedSubprocess` with argv arrays and scrubbed environments.
+- **Upstream crawlers & content parsers (`AppleDocsSources` + `AppleDocsContent` + `AppleDocsStorage`)**: uses linear-time `AemiRegex`, iterative tape parsers (`AemiJSON`, `AemiHTML`, `AemiMarkdown`, `AemiProtobuf`), per-host token-bucket pacing (`HostRateLimiter`), and bounded Zstandard decompression (`ZstdCodec`).
+
+## Inputs
+
+| Input | Source | Trust | Limit | Tests |
+|---|---|---|---|---|
+| Document keys & CLI arguments | CLI / MCP / Web query | untrusted | ≤ 512 UTF-8 bytes; rejects `/`, `~`, `\`, NUL/control bytes, `.`, `..`, empty segments | `normalizes valid document keys to lowercase and extracts root slug`, `rejects keys exceeding maximum UTF-8 byte length` |
+| MCP HTTP JSON-RPC requests & headers | Local or proxied HTTP client | untrusted | Default-deny `Origin` allowlist, POST-only `/mcp`, 1 MiB body cap, batch rejection, bounded render permits | `MCPHTTPResponder enforces Origin allowlist, method checks, body cap, and batch rejection`, `public projection excludes internal fields and paginates markdown deterministically` |
+| Web HTTP queries, corpus HTML & SVGs | Browser / public internet / corpus rows | untrusted | HTML-escaped interpolations, strict CSP (`default-src 'self'`), sandboxed SVGs (`default-src 'none'; sandbox`), bounded `/metrics` route labels | `serves well-known discovery endpoints, JSON API, and escaped SSR HTML with security headers`, `search page lists linked results and escapes the echoed query`, `symbols and fonts pages list assets and symbol SVGs are served sandboxed`, `metrics registry bounds labels and renders Prometheus text` |
+| Snapshot archives (`.tar.zst`, `.tar.gz`) & checksums | GitHub Release / local file | untrusted | Mandatory SHA-256 match before inspection; top-level allowlist; no traversal, symlinks, hardlinks, or size bombs | `verifies streaming file SHA-256 digests and rejects tampered or malformed checksums`, `blocks ZipSlip/TarSlip traversal, symlinks, allowlist escapes, and size bombs` |
+| Zstandard-compressed `document_sections` blobs | SQLite corpus / legacy import | untrusted | Strict decoded byte cap enforced on both sized and streaming frames; corrupt frames rejected | `enforces the decoded size cap on both frame kinds and rejects corrupt frames` |
+| SF Symbol names & Apple Font paths | MCP / Web asset routes | untrusted | Strict identifier charset (`[A-Za-z0-9._-]`, ≤ 128 B, no `..`), `ArchiveSafetyValidator.resolveContainedPath` containment inside `resourcesDirectory` | `renders pre-rendered SF Symbol SVG with safe color/size styling and rejects traversal names`, `resolves relative font paths and blocks traversal outside resourcesDirectory` |
+| Upstream HTML / DocC / Markdown pages | Apple / Swift / third-party origins | untrusted | Linear-time `AemiRegex`, chrome & hidden prompt-injection stripping, iterative parsers, per-host rate limiting | `converts HTML pages via AemiHTML while stripping chrome and hidden prompt injections`, `throttles secondary hosts politely while leaving the primary host at full rate` |
+| Subprocess execution environment (`tar`, `hdiutil`, `pkgutil`, `hb-view`) | Host environment | partly trusted | Argv-only `swift-subprocess` (no shell), allowlisted env with secret vars (`GITHUB_TOKEN`, API keys) stripped | `scrubs secret environment variables from subprocesses and checks Darwin asset host` |
+| Static site output directory | CLI `--out` / operator path | partly trusted | Refuses non-empty directories without `.apple-docs-site` marker; sibling staging + atomic swap | `refuses to replace a non-empty directory that is not a previous export`, `rebuild swaps the whole output atomically and leaves no staging directories` |
+
+See [`docs/threat-model.md`](docs/threat-model.md) for the full CWE/OWASP threat register and [`SECURITY.md`](SECURITY.md) for vulnerability reporting and release signature verification.
