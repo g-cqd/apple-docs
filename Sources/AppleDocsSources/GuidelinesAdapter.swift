@@ -74,8 +74,12 @@ public final class GuidelinesAdapter: SourceAdapter, Sendable {
                 case .gone: return .notFound
                 case .ok(let response):
                     let built = Self.parseSnapshot(html: response.body, etag: response.etag)
-                    cached.withLock { $0 = built }
-                    snap = built
+                    snap = cached.withLock { existing in
+                        if let existing { return existing }
+                        // @fc:accept lock-gap -- single-document guidelines snapshot; double-checked inside the mutex
+                        existing = built
+                        return built
+                    }
             }
         }
         guard let section = snap.sectionsByKey[key.rawValue] else {

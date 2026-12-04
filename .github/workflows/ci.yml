@@ -1,7 +1,7 @@
 name: CI
 
-# swift-ci plans and runs the checks from .ci/action.json (https://github.com/g-cqd/swift-ci).
-# `.ci/swift-ci local` runs the same checks on a developer's machine.
+# swift-ci plans and runs the checks from .ci/action.json (https://github.com/g-cqd/swift-ci); .ci/README.md lists
+# what runs when. `.ci/swift-ci local` runs the same checks on a developer's machine.
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ on:
   pull_request:
   merge_group:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "36 1 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,19 +17,36 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && github.event_name != 'schedule' && github.ref != 'refs/heads/main' }}
 
 jobs:
   ci:
     name: Checks
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@91cb3b69effa158acf98585921a8c7a02abfdb68 # swift-ci 91cb3b6
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@e8ccbc3314ee4dae106ba9d62ce2ca3d3e95d534 # swift-ci e8ccbc3
     permissions:
-      contents: write # publishes signed tag archives, CycloneDX SBOM, and release notes
-      id-token: write # SLSA build provenance attestation
-      attestations: write # SLSA build provenance attestation
+      contents: read
+      actions: write # a save prunes the caches it replaces
     secrets:
       DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
       DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
       NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
       NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
       NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+
+  publish:
+    name: Release
+    needs: ci
+    if: ${{ needs.ci.outputs.publish == 'true' && needs.ci.result == 'success' }}
+    uses: g-cqd/swift-ci/.github/workflows/publish.yml@e8ccbc3314ee4dae106ba9d62ce2ca3d3e95d534 # swift-ci e8ccbc3
+    permissions:
+      contents: write # publishes signed tag archives, CycloneDX SBOM, and release notes
+      id-token: write # SLSA build provenance attestation
+      attestations: write # SLSA build provenance attestation
+
+  scan:
+    name: Code Scanning
+    uses: g-cqd/swift-ci/.github/workflows/code-scanning.yml@e8ccbc3314ee4dae106ba9d62ce2ca3d3e95d534 # swift-ci e8ccbc3
+    permissions:
+      contents: read
+      security-events: write # uploads SARIF findings from CodeQL and Semgrep
+      actions: read # reads workflow run metadata for Code Scanning

@@ -171,7 +171,11 @@ public final class AppleArchiveAdapter: SourceAdapter, Sendable {
             throw .httpStatus(response.statusCode, url: Self.libraryURL)
         }
         let map = try Self.parseCatalog(body: response.body)
-        catalog.withLock { $0 = map }
-        return map
+        return catalog.withLock { existing in
+            if let existing { return existing }
+            // @fc:accept lock-gap -- frozen Apple Archive catalog; double-checked inside the mutex
+            existing = map
+            return map
+        }
     }
 }

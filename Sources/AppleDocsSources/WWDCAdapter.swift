@@ -146,12 +146,20 @@ public final class WWDCAdapter: SourceAdapter, Sendable {
         }
         let url = "\(Self.appleVideosIndex)/wwdc\(year)/"
         guard let response = try? await client.get(url: url), (200 ... 299).contains(response.statusCode) else {
-            tracksByYear.withLock { $0[year] = [:] }
+            tracksByYear.withLock { table in
+                if table[year] == nil {
+                    table[year] = [:]
+                }
+            }
             return nil
         }
         let parsed = Self.parseYearIndex(html: response.body, year: year)
-        tracksByYear.withLock { $0[year] = parsed.tracks }
-        return parsed.tracks[sessionID]
+        let tracks = tracksByYear.withLock { table in
+            if let existing = table[year] { return existing }
+            table[year] = parsed.tracks
+            return parsed.tracks
+        }
+        return tracks[sessionID]
     }
 
     static func parseKey(_ key: DocumentKey) throws(SourceError) -> (Int, String) {
