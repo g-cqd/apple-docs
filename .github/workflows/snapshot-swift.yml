@@ -86,7 +86,7 @@ jobs:
           tar --zstd -xf darwin-assets-in/darwin-assets.tar.zst -C out/work
           cp out/work/darwin-assets.db out/work/apple-docs-v1.db
           "$BIN" setup sync-fonts --no-download --db out/work/apple-docs-v1.db --resources out/work/resources
-          "$BIN" sync --db out/work/apple-docs-v1.db
+          "$BIN" sync --full --db out/work/apple-docs-v1.db --concurrency 160 --rate 0
           "$BIN" consolidate --db out/work/apple-docs-v1.db
           "$BIN" snapshot create out/snapshot/apple-docs-v1.tar.zst --db out/work/apple-docs-v1.db --resources out/work/resources --compression zstd
           "$BIN" snapshot verify out/snapshot/apple-docs-v1.tar.zst

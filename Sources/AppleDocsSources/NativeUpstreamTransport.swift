@@ -1,27 +1,36 @@
 import HTTPClient
 import HTTPCore
 
-/// Production ``UpstreamHTTPTransport`` over `g-cqd/HTTP`'s ``HTTPClient``: pooled HTTP/1.1 keep-alive
+/// Production ``UpstreamHTTPTransport`` over `g-cqd/AemiHTTP`'s ``HTTPClient``: pooled HTTP/1.1 keep-alive
 /// connections on the kqueue / epoll backbones with the in-house TLS 1.3 client (no `URLSession`, and no
 /// libcurl / OpenSSL on Linux), `zstd` / `gzip` / `deflate` decoding, and no response cache — conditional
 /// requests (`If-None-Match`) always reach the origin, so the sync orchestrator observes every `304`.
 ///
-/// Redirects are not followed: the caller's SSRF policy validates every URL it fetches, so a `3xx` is
-/// surfaced as a status rather than chased to an unvalidated host.
+/// Follows up to 5 HTTPS redirects (`swift.org → www.swift.org`, Apple Archive canonical trailing-slash /
+/// case redirects) ONLY after re-validating every redirect target through ``UpstreamHTTPClient/validatePublicHTTPSURL(_:allowedHosts:)``
+/// so SSRF and downgrade attacks remain blocked.
 public final class NativeUpstreamTransport: UpstreamHTTPTransport, Sendable {
     private let userAgent: String
     private let client: HTTPClient
 
     /// Creates a transport allowing `maxConnectionsPerHost` simultaneous connections per origin
     /// (developer.apple.com serves HTTP/1.1, so in-flight requests need one connection each).
-    public init(userAgent: String = "apple-docs-swift/2.0", maxConnectionsPerHost: Int = 32) {
+    public init(
+        userAgent: String = "apple-docs-swift/2.0",
+        maxConnectionsPerHost: Int = 32,
+        allowedHosts: Set<String>? = nil
+    ) {
         self.userAgent = userAgent
         var configuration = HTTPClientConfiguration()
         configuration.userAgent = userAgent
         configuration.maxConnectionsPerHost = max(1, min(maxConnectionsPerHost, 256))
         configuration.maxIdleConnectionsPerHost = configuration.maxConnectionsPerHost
         configuration.requestTimeout = .seconds(30)
-        configuration.maxRedirects = 0
+        configuration.maxRedirects = 5
+        configuration.redirectFilter = { scheme, host, port in
+            let url = port == 443 ? "\(scheme)://\(host)/" : "\(scheme)://\(host):\(port)/"
+            return (try? UpstreamHTTPClient.validatePublicHTTPSURL(url, allowedHosts: allowedHosts)) != nil
+        }
         self.client = HTTPClient(configuration: configuration)
     }
 
