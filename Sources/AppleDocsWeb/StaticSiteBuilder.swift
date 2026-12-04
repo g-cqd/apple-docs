@@ -36,19 +36,23 @@ public enum StaticSiteBuilder: Sendable {
         public var site: WebSiteConfiguration
         public var resourcesDirectory: String?
         public var concurrency: Int
+        /// Emit `.zst` and `.gz` precompressed sidecars next to compressible static files (for Caddy / `AemiHTTP.FileResponder`).
+        public var precompress: Bool
 
         public init(
             framework: String? = nil,
             limit: Int = 1_000,
             site: WebSiteConfiguration = WebSiteConfiguration(),
             resourcesDirectory: String? = nil,
-            concurrency: Int? = nil
+            concurrency: Int? = nil,
+            precompress: Bool = false
         ) {
             self.framework = framework?.lowercased()
             self.limit = max(1, min(limit, 1_000_000))
             self.site = site
             self.resourcesDirectory = resourcesDirectory
             self.concurrency = max(1, min(concurrency ?? min(8, ProcessInfo.processInfo.activeProcessorCount), 64))
+            self.precompress = precompress
         }
     }
 
@@ -71,7 +75,8 @@ public enum StaticSiteBuilder: Sendable {
         let output = try StaticSiteOutput(
             outputDirectory: outputDirectory,
             markerFileName: markerFileName,
-            site: options.site
+            site: options.site,
+            precompress: options.precompress
         )
         do {
             let report = try await populate(output, databasePath: databasePath, options: options)

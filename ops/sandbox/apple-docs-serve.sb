@@ -1,0 +1,34 @@
+;; Seatbelt sandbox profile for Swift `apple-docs mcp serve` and `apple-docs web serve` on macOS.
+(version 1)
+(deny default)
+(import "system.sb")
+
+(allow process-fork)
+(allow process-exec
+  (literal (param "BIN_PATH"))
+  (literal "/usr/bin/sips"))
+(allow file-read-data (literal "/usr/bin/sips"))
+(allow file-read* file-write*
+  (regex #"^/private/var/folders/[^/]+/[^/]+/T/[.]?[0-9A-F]+-[0-9A-F-]+(-[0-9A-Za-z]+)?(/.*)?$"))
+(allow mach-lookup
+  (global-name "com.apple.coreservices.quarantine-resolver")
+  (global-name "com.apple.CoreServices.coreservicesd")
+  (global-name "com.apple.lsd.mapdb"))
+
+(allow file-read-metadata)
+(allow file-read*
+  (literal (param "BIN_PATH"))
+  (subpath (param "DATA_DIR"))
+  (subpath (param "RESOURCES_DIR"))
+  (literal "/etc/hosts")
+  (literal "/private/etc/hosts")
+  (subpath "/usr/share/icu")
+  (subpath "/private/var/db/timezone"))
+(allow file-read* file-write*
+  (subpath (param "LOG_DIR"))
+  (subpath (param "TMP_DIR")))
+
+(allow network-bind (local ip (string-append "localhost:" (param "PORT"))))
+(allow network-inbound (local ip (string-append "localhost:" (param "PORT"))))
+(allow system-socket)
+(allow sysctl-read)

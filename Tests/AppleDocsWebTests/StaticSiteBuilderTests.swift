@@ -94,4 +94,24 @@ struct StaticSiteBuilderTests {
         let siblings = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path)
         #expect(!siblings.contains { $0.hasPrefix(".") })
     }
+
+    @Test func `precompress emits .zst and .gz sidecars plus opensearch.xml and llms.txt`() async throws {
+        let fixture = try WebCorpusFixture()
+        defer { fixture.remove() }
+        let out = fixture.root.appendingPathComponent("dist-zst").path
+        var opts = options(fixture: fixture)
+        opts.precompress = true
+
+        _ = try await StaticSiteBuilder.build(databasePath: fixture.databasePath, outputDirectory: out, options: opts)
+        #expect(try read(out, "opensearch.xml").contains("OpenSearchDescription"))
+        #expect(try read(out, "llms.txt").contains("Sitemap:"))
+        let zstPath = "\(out)/doc/swiftui/view/index.html.zst"
+        let gzPath = "\(out)/doc/swiftui/view/index.html.gz"
+        #expect(FileManager.default.fileExists(atPath: zstPath))
+        #expect(FileManager.default.fileExists(atPath: gzPath))
+        let zstBytes = Array(try Data(contentsOf: URL(fileURLWithPath: zstPath)))
+        #expect(zstBytes.prefix(4) == [0x28, 0xB5, 0x2F, 0xFD])  // RFC 8878 zstd magic
+        let gzBytes = Array(try Data(contentsOf: URL(fileURLWithPath: gzPath)))
+        #expect(gzBytes.prefix(2) == [0x1F, 0x8B])  // RFC 1952 gzip magic
+    }
 }

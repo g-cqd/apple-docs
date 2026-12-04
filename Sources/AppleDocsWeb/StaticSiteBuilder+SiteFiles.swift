@@ -26,7 +26,27 @@ extension StaticSiteBuilder {
         )
         for (name, asset) in WebAssetCatalog.assets { try output.write(asset.bytes, to: "assets/\(name)") }
         try write("User-agent: *\nAllow: /\nSitemap: \(base)/sitemap.xml\n", "robots.txt")
+        let baseTrim = base.hasSuffix("/") ? String(base.dropLast()) : base
+        let openSearch = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+              <ShortName>Apple Docs</ShortName>
+              <LongName>Apple Developer Docs</LongName>
+              <Description>Search Apple Developer Docs</Description>
+              <InputEncoding>UTF-8</InputEncoding>
+              <Url type="text/html" template="\(baseTrim)/search?q={searchTerms}"/>
+            </OpenSearchDescription>
+            """
+        try write(openSearch, "opensearch.xml")
+        try write(
+            "# Apple Developer Docs\n\n- Homepage: \(baseTrim)/\n- Sitemap: \(baseTrim)/sitemap.xml\n",
+            "llms.txt"
+        )
         try write("Contact: https://github.com/g-cqd/apple-docs/security/advisories\n", ".well-known/security.txt")
+        try write(
+            #"{"linkset":[{"anchor":"/api","service-desc":[{"href":"/api/frameworks","type":"application/json"}]}]}"#,
+            ".well-known/api-catalog"
+        )
         try write(try PublicProjection.encodeJSON(plan.frameworks, pretty: true), "api/frameworks.json")
 
         var byFramework: [String: [String]] = [:]
