@@ -45,14 +45,13 @@ final class WebDataCache: Sendable {
 
     func frameworkTreeEntry(
         slug: String,
-        baseURL: String,
         using reader: CorpusReaderHandle
     ) async throws -> FrameworkTreeEntry? {
         if let cached = mutex.withLock({ $0.frameworkTrees[slug] }) {
             return cached
         }
         let built: [UInt8]? = try await reader.withConnection { conn in
-            try Self.buildFrameworkTree(slug: slug, baseURL: baseURL, on: conn)
+            try Self.buildFrameworkTree(slug: slug, on: conn)
         }
         guard let built else { return nil }
         let entry = FrameworkTreeEntry(hash: Self.shortSHA256(built), bytes: built)
@@ -69,8 +68,8 @@ final class WebDataCache: Sendable {
         return entry
     }
 
-    func frameworkTree(slug: String, baseURL: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {
-        try await frameworkTreeEntry(slug: slug, baseURL: baseURL, using: reader)?.bytes
+    func frameworkTree(slug: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {
+        try await frameworkTreeEntry(slug: slug, using: reader)?.bytes
     }
 
     private static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {
@@ -146,7 +145,6 @@ final class WebDataCache: Sendable {
 
     private static func buildFrameworkTree(
         slug: String,
-        baseURL: String,
         on connection: SQLiteConnection
     ) throws -> [UInt8]? {
         guard try connection.queryOne("SELECT slug FROM roots WHERE slug = ? LIMIT 1", bindings: [.text(slug)]) != nil
@@ -172,7 +170,6 @@ final class WebDataCache: Sendable {
             "SELECT key, title, role, role_heading FROM documents WHERE framework = ?",
             bindings: [.text(slug)]
         )
-        let prefix = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
         var docs: OrderedDictionary<String, JSONValue> = [:]
         for row in docRows {
             let key = try row.text(at: 0)
@@ -182,7 +179,7 @@ final class WebDataCache: Sendable {
             docs[key] = .object([
                 "title": .string(title),
                 "role_heading": .string(roleHeading ?? role ?? "Other"),
-                "href": .string("\(prefix)/docs/\(WebDocPath.safeKey(key))/")
+                "href": .string(WebDocPath.href(key))
             ])
         }
         let payload: OrderedDictionary<String, JSONValue> = [

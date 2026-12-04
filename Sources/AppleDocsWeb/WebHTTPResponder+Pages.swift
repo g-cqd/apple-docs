@@ -122,19 +122,22 @@ extension WebHTTPResponder {
                 extraHeaders: [(.cacheControl, "public, max-age=86400, stale-while-revalidate=604800")]
             )
         }
-        guard var view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
+        if !key.rawValue.contains("/"),
+            let loaded = try await loadRootCollectionIfPresent(slug: key.rawValue)
+        {
+            return htmlResponse(WebHTMLRenderer.renderCollectionPage(loaded, baseURL: site.baseURL))
+        }
+        guard let view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
             return notFoundPage(path)
         }
-        let isFrameworkRoot = !key.rawValue.contains("/")
-        if isFrameworkRoot,
-            let entry = try? await dataCache.frameworkTreeEntry(
-                slug: key.rawValue,
-                baseURL: site.baseURL,
-                using: reader
-            )
-        {
-            view = view.withFrameworkTreeSrc("/data/frameworks/\(key.rawValue)/tree.\(entry.hash).json")
-        }
         return htmlResponse(WebHTMLRenderer.renderDocumentPage(view, baseURL: site.baseURL))
+    }
+
+    private func loadRootCollectionIfPresent(slug: String) async throws -> WebScopeGrouping.LoadedCollection? {
+        let treeEntry = try? await dataCache.frameworkTreeEntry(slug: slug, using: reader)
+        let treeSrc = treeEntry.map { "/data/frameworks/\(slug)/tree.\($0.hash).json" }
+        return try await reader.withConnection { conn in
+            try WebScopeGrouping.loadRoot(slug: slug, treeSrc: treeSrc, on: conn)
+        }
     }
 }

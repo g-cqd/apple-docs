@@ -78,7 +78,7 @@ extension WebHTTPResponder {
         let slug = String(parts[0])
         guard WebSitemap.isValidSlug(slug) else { return .status(.notFound) }
         do {
-            guard let bytes = try await dataCache.frameworkTree(slug: slug, baseURL: site.baseURL, using: reader)
+            guard let bytes = try await dataCache.frameworkTree(slug: slug, using: reader)
             else { return .status(.notFound) }
             return response(
                 bytes,

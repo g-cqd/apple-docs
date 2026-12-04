@@ -201,9 +201,6 @@ struct WebBunParityTests {
 
         let tree = try AemiJSON.parse((await get(responder, "/data/frameworks/swiftui/tree.abcdef1234.json")).body).root
         #expect(tree["edges"][index: 0]["to_key"].string == "swiftui/navigationstack")
-        #expect(
-            tree["docs"]["swiftui/navigationstack"]["href"].string
-                == "https://apple-docs.example/docs/swiftui/navigationstack/"
-        )
+        #expect(tree["docs"]["swiftui/navigationstack"]["href"].string == "/docs/swiftui/navigationstack/")
     }
 }
