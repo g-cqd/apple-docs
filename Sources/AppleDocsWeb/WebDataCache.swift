@@ -72,7 +72,7 @@ final class WebDataCache: Sendable {
         try await frameworkTreeEntry(slug: slug, using: reader)?.bytes
     }
 
-    private static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {
+    static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {
         let (titleCount, titleBytes) = try buildTitleIndex(on: connection)
         let titleHash = shortSHA256(titleBytes)
         let (aliasCount, aliasBytes) = try buildAliasMap(on: connection)
@@ -95,6 +95,11 @@ final class WebDataCache: Sendable {
             aliasesHash: aliasHash,
             aliasesJSON: aliasBytes
         )
+    }
+
+    static func buildFrameworkTreeEntry(slug: String, on connection: SQLiteConnection) throws -> FrameworkTreeEntry? {
+        guard let bytes = try buildFrameworkTree(slug: slug, on: connection) else { return nil }
+        return FrameworkTreeEntry(hash: shortSHA256(bytes), bytes: bytes)
     }
 
     private static func buildTitleIndex(on connection: SQLiteConnection) throws -> (Int, [UInt8]) {

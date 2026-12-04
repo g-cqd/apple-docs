@@ -1,126 +1,157 @@
+import AemiMarkdown
+import AppleDocsCore
 import Foundation
 
-/// Renders the Markdown subset produced by the DocC, Swift Book, WWDC, Swift Evolution, and HTML
-/// content converters into escaped HTML with `AemiLexers` syntax highlighting.
+/// Full CommonMark + GFM Markdown-to-HTML renderer backed by `g-cqd/AemiMarkdown` and `AemiLexers`.
 ///
-/// Supported: HTML comment stripping (`<!-- ... -->`), paragraphs, `#`-headings (`h3`…`h6`), fenced
-/// code blocks (with DocC `<#placeholder#>` preservation), recursive `>` blockquotes & DocC callout
-/// asides (`> Note:`, `> Important:`, `> Tip:`, `> Experiment:`, `> Warning:`), `-`/`*`/`N.` lists,
-/// `|` tables, `---` horizontal rules, `<doc:Page#Section>` links, `[`code`](https://...)` links,
-/// `**strong**`, `*em*`, `` `code` ``, and `<#placeholder#>` spans. All content text is HTML-escaped.
+/// Replaces ad-hoc line scanning with `AemiMarkdown`'s linear-time, spec-compliant CommonMark + GFM
+/// parser, adding:
+/// - `AemiLexers` semantic syntax highlighting (`.shiki span.hl-*`, zero inline `style=`, strict CSP safe).
+/// - DocC callout asides (`> Note:`, `> Important:`, `> Tip:`, `> Experiment:`, `> Warning:`).
+/// - DocC `<doc:Page#Section>` and `<#placeholder#>` support.
+/// - Safe HTML stripping for raw HTML blocks/tags (GitHub README `<p align="center">`, `<br>`, comments)
+///   so raw HTML never leaks as `&lt;p align=...&gt;` and never bypasses XSS sanitization.
+/// - Safe relative link resolution (resolving `../...` against the current document's `sourceURL` or
+///   canonical corpus key, and rejecting `javascript:` / `data:` / `vbscript:` schemes).
+/// - Accessible responsive tables (`<div class="table-wrapper" tabindex="0" role="region" aria-label="Table">`
+///   with `<thead>` + `<tbody>`, per Chrome Modern Web Guidance).
 enum WebMarkdownBlockRenderer {
-    private static let maxBlockquoteDepth = 16
+    struct Context: Sendable {
+        let documentKey: String?
+        let sourceURL: String?
 
-    static func render(_ text: String, depth: Int = 0) -> String {
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        var state = WebMarkdownBlockState()
-        var index = 0
-        while index < lines.count {
-            let line = lines[index]
-            let trimmed = line.trimmingASCIIWhitespace
-            if trimmed.hasPrefix("<!--") {
-                state.flush()
-                index = skipHTMLComment(in: lines, from: index)
+        static let none = Self(documentKey: nil, sourceURL: nil)
+    }
+
+    static func render(_ text: String, context: Context = .none) -> String {
+        let prepared = preprocess(text)
+        let document = MarkdownParser.parse(Array(prepared.utf8))
+        var emitter = WebMarkdownHTMLEmitter(document: document, context: context)
+        return emitter.render()
+    }
+
+    static func renderInline(_ raw: some StringProtocol, context: Context = .none) -> String {
+        let text = String(raw)
+        guard !text.isEmpty else { return "" }
+        let prepared = preprocess(text)
+        let document = MarkdownParser.parse(Array(prepared.utf8))
+        var emitter = WebMarkdownHTMLEmitter(document: document, context: context, inlineOnly: true)
+        return emitter.render()
+    }
+
+    /// Expands `<doc:Page#Section>` references, wraps bare Markdown link targets containing spaces
+    /// (`[text](a/b c)` → `[text](<a/b c>)` for CommonMark compatibility), and strips HTML comments.
+    private static func preprocess(_ text: String) -> String {
+        var out = stripHTMLComments(text)
+        if out.contains("<doc:") {
+            out = expandDocReferences(out)
+        }
+        if out.contains("](") {
+            out = angleWrapSpacedDestinations(out)
+        }
+        return out
+    }
+
+    /// CommonMark §6.3 forbids raw spaces inside bare `(dest)` unless wrapped in `<dest>`.
+    /// Wrapping bare destinations that contain spaces (and no quotes/newlines) preserves legacy
+    /// DocC/archive links like `[Title](swibtui/view oneiew)`.
+    private static func angleWrapSpacedDestinations(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        var cursor = text.startIndex
+        while let marker = text[cursor...].range(of: "](") {
+            out += text[cursor ..< marker.upperBound]
+            let destStart = marker.upperBound
+            var idx = destStart
+            var depth = 1
+            while idx < text.endIndex, depth > 0 {
+                let ch = text[idx]
+                if ch == "\n" { break }
+                if ch == "(" {
+                    depth += 1
+                } else if ch == ")" {
+                    depth -= 1
+                    if depth == 0 { break }
+                }
+                idx = text.index(after: idx)
+            }
+            guard depth == 0 else {
+                cursor = destStart
                 continue
             }
-            if let fence = openingFence(trimmed) {
-                state.flush()
-                let (code, nextIndex) = collectFencedCode(in: lines, from: index + 1, marker: fence.marker)
-                state.emitCode(code, language: fence.language)
-                index = nextIndex
-                continue
+            let dest = text[destStart ..< idx]
+            if dest.contains(" "), !dest.hasPrefix("<"), !dest.contains("\""), !dest.contains("'") {
+                out += "<\(dest)>"
+            } else {
+                out += dest
             }
-            if trimmed.hasPrefix(">") {
-                state.flush()
-                let (quoted, nextIndex) = collectBlockquote(in: lines, from: index)
-                state.emitBlockquote(quoted, depth: depth, maxDepth: maxBlockquoteDepth)
-                index = nextIndex
-                continue
+            cursor = idx
+        }
+        out += text[cursor...]
+        return out
+    }
+
+    private static func stripHTMLComments(_ text: String) -> String {
+        guard text.contains("<!--") else { return text }
+        var out = ""
+        out.reserveCapacity(text.count)
+        var rest = Substring(text)
+        while let open = rest.range(of: "<!--") {
+            out += rest[..<open.lowerBound]
+            guard let close = rest[open.upperBound...].range(of: "-->") else {
+                return out
             }
-            if isHorizontalRule(trimmed) {
-                state.flush()
-                state.appendRaw("<hr>")
-                index += 1
-                continue
+            rest = rest[close.upperBound...]
+        }
+        out += rest
+        return out
+    }
+
+    private static func expandDocReferences(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        var rest = Substring(text)
+        while let open = rest.range(of: "<doc:") {
+            out += rest[..<open.lowerBound]
+            let after = rest[open.upperBound...]
+            guard let close = after.firstIndex(of: ">") else {
+                out += rest[open.lowerBound...]
+                return out
             }
-            state.consume(line)
-            index += 1
+            let rawRef = String(after[..<close])
+            let parts = rawRef.split(separator: "#", maxSplits: 1)
+            let page = String(parts[0])
+            let section = parts.count > 1 ? String(parts[1]) : nil
+            let label =
+                if let section {
+                    "\(humanizeDocSlug(page)) — \(humanizeDocSlug(section))"
+                } else {
+                    humanizeDocSlug(page)
+                }
+            let encoded = page.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? page
+            out += "[\(label)](/search?q=\(encoded))"
+            rest = after[after.index(after: close)...]
         }
-        state.flush()
-        return state.output.joined(separator: "\n")
+        out += rest
+        return out
     }
 
-    private static func skipHTMLComment(in lines: [Substring], from start: Int) -> Int {
-        var i = start
-        if lines[i].contains("-->") { return i + 1 }
-        i += 1
-        while i < lines.count {
-            if lines[i].contains("-->") { return i + 1 }
-            i += 1
-        }
-        return i
-    }
-
-    private static func openingFence(_ trimmed: String) -> (marker: String, language: String)? {
-        for ch in [Character("`"), Character("~")] {
-            let count = trimmed.prefix(while: { $0 == ch }).count
-            if count >= 3 {
-                let lang = String(trimmed.dropFirst(count)).trimmingASCIIWhitespace
-                if ch == "`", lang.contains("`") { return nil }
-                return (String(repeating: ch, count: count), lang)
+    private static func humanizeDocSlug(_ raw: String) -> String {
+        var out = ""
+        var prevLower = false
+        for ch in raw {
+            if ch == "-" || ch == "_" {
+                out.append(" ")
+                prevLower = false
+            } else if ch.isUppercase, prevLower {
+                out.append(" ")
+                out.append(ch)
+                prevLower = false
+            } else {
+                out.append(ch)
+                prevLower = ch.isLowercase
             }
         }
-        return nil
-    }
-
-    private static func collectFencedCode(
-        in lines: [Substring],
-        from start: Int,
-        marker: String
-    ) -> (String, Int) {
-        var codeLines: [Substring] = []
-        var i = start
-        while i < lines.count {
-            let candidate = lines[i].trimmingASCIIWhitespace
-            if candidate.hasPrefix(marker), candidate.allSatisfy({ $0 == marker.first }) {
-                return (codeLines.joined(separator: "\n"), i + 1)
-            }
-            codeLines.append(lines[i])
-            i += 1
-        }
-        return (codeLines.joined(separator: "\n"), i)
-    }
-
-    private static func collectBlockquote(in lines: [Substring], from start: Int) -> ([String], Int) {
-        var inner: [String] = []
-        var i = start
-        while i < lines.count {
-            let trimmed = lines[i].trimmingASCIIWhitespace
-            guard trimmed.hasPrefix(">") else { break }
-            var stripped = trimmed.dropFirst()
-            if stripped.first == " " { stripped = stripped.dropFirst() }
-            inner.append(String(stripped))
-            i += 1
-        }
-        return (inner, i)
-    }
-
-    private static func isHorizontalRule(_ trimmed: String) -> Bool {
-        guard trimmed.count >= 3 else { return false }
-        let nonSpace = trimmed.filter { $0 != " " && $0 != "\t" }
-        guard nonSpace.count >= 3, let first = nonSpace.first, first == "-" || first == "*" || first == "_" else {
-            return false
-        }
-        return nonSpace.allSatisfy { $0 == first }
-    }
-}
-
-extension StringProtocol {
-    /// The receiver without leading/trailing ASCII spaces and tabs.
-    var trimmingASCIIWhitespace: String {
-        var view = Substring(self)
-        while let first = view.first, first == " " || first == "\t" || first == "\r" { view = view.dropFirst() }
-        while let last = view.last, last == " " || last == "\t" || last == "\r" { view = view.dropLast() }
-        return String(view)
+        return out.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }

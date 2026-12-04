@@ -24,6 +24,7 @@ extension StaticSiteBuilder {
             try StaticSearchIndex.build(keys: exportedKeys, databasePath: databasePath),
             "search/title-index.json"
         )
+        try writeSearchWorkerArtifacts(databasePath: databasePath, output: output)
         for (name, asset) in WebAssetCatalog.assets { try output.write(asset.bytes, to: "assets/\(name)") }
         try output.write(WebAssetCatalog.searchWorker.bytes, to: "worker/search-worker.js")
         try write("User-agent: *\nAllow: /\nSitemap: \(base)/sitemap.xml\n", "robots.txt")
@@ -66,6 +67,18 @@ extension StaticSiteBuilder {
         }
         try writeAssetPages(databasePath: databasePath, output: output, resourcesDirectory: options.resourcesDirectory)
         try write("apple-docs static export\n", markerFileName)
+    }
+
+    private static func writeSearchWorkerArtifacts(
+        databasePath: String,
+        output: StaticSiteOutput
+    ) throws {
+        let store = try CorpusStore(path: databasePath, options: .readOnly)
+        defer { store.close() }
+        let artifacts = try WebDataCache.buildSearchArtifacts(on: store.connection)
+        try output.write(artifacts.manifestJSON, to: "data/search/search-manifest.json")
+        try output.write(artifacts.titleIndexJSON, to: "data/search/title-index.\(artifacts.titleIndexHash).json")
+        try output.write(artifacts.aliasesJSON, to: "data/search/aliases.\(artifacts.aliasesHash).json")
     }
 
     private static func writeAssetPages(

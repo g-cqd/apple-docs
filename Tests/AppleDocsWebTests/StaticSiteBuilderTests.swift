@@ -105,6 +105,8 @@ struct StaticSiteBuilderTests {
         _ = try await StaticSiteBuilder.build(databasePath: fixture.databasePath, outputDirectory: out, options: opts)
         #expect(try read(out, "opensearch.xml").contains("OpenSearchDescription"))
         #expect(try read(out, "llms.txt").contains("Sitemap:"))
+        #expect(try read(out, "data/search/search-manifest.json").contains("\"title-index\""))
+        #expect(try read(out, "worker/search-worker.js").contains("search-manifest.json"))
         let zstPath = "\(out)/docs/swiftui/view/index.html.zst"
         let gzPath = "\(out)/docs/swiftui/view/index.html.gz"
         #expect(FileManager.default.fileExists(atPath: zstPath))

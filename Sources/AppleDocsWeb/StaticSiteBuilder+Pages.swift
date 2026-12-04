@@ -2,8 +2,9 @@ import AppleDocsCore
 import AppleDocsStorage
 
 extension StaticSiteBuilder {
-    /// Renders `keys` to `doc/<key>/index.html` with `concurrency` workers, each owning one read-only store
-    /// and a strided share of the keys; per-page failures are counted, not fatal.
+    /// Renders `keys` to `docs/<key>/index.html` with `concurrency` workers, each owning one read-only store
+    /// and a strided share of the keys. Top-level roots emit curated collection/tree pages plus their lazy
+    /// `/data/frameworks/<slug>/tree.<hash>.json` payload so interactive scopes work identically to `web serve`.
     static func exportPages(
         _ keys: [String],
         roots: [CorpusRootRecord],
@@ -57,6 +58,12 @@ extension StaticSiteBuilder {
             do {
                 let key = try DocumentKey(keys[index])
                 let slug = key.rootSlug
+                if !key.rawValue.contains("/"),
+                    try exportRootCollectionIfPresent(slug: slug, store: store, output: output)
+                {
+                    exported.append(key.rawValue)
+                    continue
+                }
                 if rootsBySlug[slug]?.displayName == slug, rootTitlesBySlug[slug] == nil,
                     let rootKey = try? DocumentKey(slug)
                 {
@@ -74,7 +81,7 @@ extension StaticSiteBuilder {
                     continue
                 }
                 try output.writeHTML(
-                    WebHTMLRenderer.renderDocumentPage(view),
+                    WebHTMLRenderer.renderDocumentPage(view, baseURL: output.site.baseURL),
                     to: "docs/\(WebDocPath.safeKey(key.rawValue))/index.html"
                 )
                 exported.append(key.rawValue)
@@ -83,5 +90,26 @@ extension StaticSiteBuilder {
             }
         }
         return (exported, failures)
+    }
+
+    private static func exportRootCollectionIfPresent(
+        slug: String,
+        store: CorpusStore,
+        output: StaticSiteOutput
+    ) throws -> Bool {
+        var treeSrc: String?
+        if let tree = try WebDataCache.buildFrameworkTreeEntry(slug: slug, on: store.connection) {
+            let rel = "data/frameworks/\(slug)/tree.\(tree.hash).json"
+            try output.write(tree.bytes, to: rel)
+            treeSrc = "/\(rel)"
+        }
+        guard let loaded = try WebScopeGrouping.loadRoot(slug: slug, treeSrc: treeSrc, on: store.connection) else {
+            return false
+        }
+        try output.writeHTML(
+            WebHTMLRenderer.renderCollectionPage(loaded, baseURL: output.site.baseURL),
+            to: "docs/\(WebDocPath.safeKey(slug))/index.html"
+        )
+        return true
     }
 }
