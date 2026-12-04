@@ -1,26 +1,27 @@
-# Contributing to `apple-docs` (Swift)
+# Contributing to `apple-docs`
 
 ## Requirements
 
-- Swift **6.4.2** (`.swift-version`)
-- macOS 15+ or Linux (Ubuntu 24.04+, x86_64 or arm64) with system `sqlite3` development headers (`libsqlite3-dev` on Ubuntu)
+- **Swift 6.4.2+** on macOS 15.6+ or Linux (`arm64` / `x86_64`)
+- Linux build dependencies: `libsqlite3-dev` (plus `libharfbuzz-bin`, `librsvg2-bin`, `zstd` for full asset/snapshot workflows)
 
-## Local verification gate
+## Workflow
+
+1. Branch from `main`.
+2. Keep changes focused, preserve the 15-target layering DAG (`Scripts/check-layers.py`), and back every behavior change or bug fix with tests.
+3. Run formatting, quality checks, layering guards, and tests before opening a pull request:
 
 ```sh
 .ci/swift-ci local
 python3 -B Scripts/check-layers.py && python3 -B Scripts/test-layers.py
+Scripts/dependency-audit.sh
+swift test
 ```
 
-`swift-ci` runs the exact pinned quality checks (swift-format, SwiftLint, `deadwood`, `dolly`, `arcleak`, `arcleak obligations`, `fcheck`, and `quality.discipline`) plus the test suite.
+## Standards
 
-## Style and structure
-
-- **TDD:** write a failing test first, verify it fails for the right reason, implement the minimal general fix, then simplify.
-- **Source structure (`SourceStructureTests`):** one top-level non-private type per file matching the filename (`Type.swift` or `Type+Feature.swift`); only `private` or `fileprivate` supporting types in the same file; ≤ 250 lines per file across `Sources/` and `Tests/`.
-- **Safety:** zero `!`, `try!`, `as!`, IUOs, `unowned` captures, or `DispatchQueue` usage.
-- **Layering (`Scripts/check-layers.py`):** no upward edges, no cross-surface edges between CLI/MCP/Web, and no Darwin-only imports outside `AppleDocsSetupDarwin`.
-
-## Commits
-
-Keep commits atomic, focused on one behavior, and buildable. Never mix behavior changes with unrelated refactors.
+- Swift 6 language mode, `StrictMemorySafety`, strict concurrency, warnings as errors.
+- Zero GCD (`DispatchQueue`, `DispatchSemaphore`, `DispatchSource`); use Swift concurrency (`actor`, `TaskGroup`) and `Synchronization.Mutex`.
+- At most one visible top-level type per Swift file, ≤ 250 lines per file (`SourceStructureTests`).
+- Any new input surface, archive handler, parser, or HTTP/MCP route must update `THREAT_MODEL.md` and `docs/threat-model.md` with a hostile-input regression test.
+- When `Package.resolved` or workflows change, refresh `THIRD_PARTY_LICENSES.md` (`swift-ci licenses --write`) and `.github/dependabot.yml` (`swift-ci dependabot --write`).
