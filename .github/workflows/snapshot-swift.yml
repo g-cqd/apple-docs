@@ -59,6 +59,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup · Swift 6.4.2 via swiftly
+        uses: g-cqd/swift-ci/setup-swift@91cb3b69effa158acf98585921a8c7a02abfdb68 # swift-ci 91cb3b6
+        with:
+          swift-version: "6.4.2"
+
       - name: Build · apple-docs (macOS arm64)
         run: swift build -c release --product apple-docs
 
@@ -83,6 +88,8 @@ jobs:
   crawl-and-pack-linux:
     name: Crawl & Pack · Corpus Snapshot · Linux
     runs-on: ubuntu-24.04
+    container:
+      image: swift:6.4.2-noble
     needs: [plan, extract-macos]
     timeout-minutes: 180
     steps:
@@ -93,13 +100,8 @@ jobs:
 
       - name: Setup · System Dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libsqlite3-dev librsvg2-bin libharfbuzz-bin zstd
-
-      - name: Setup · Swift Toolchain
-        uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9 # v3.0.0-beta.1
-        with:
-          swift-version: "6.4"
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends libsqlite3-dev librsvg2-bin libharfbuzz-bin zstd
 
       - name: Download · Darwin Assets
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -135,25 +137,19 @@ jobs:
             out/snapshot/SHA256SUMS.txt
           retention-days: 14
 
-  build-binaries:
+  build-binaries-linux:
     name: Build · Release Binary · ${{ matrix.label }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - label: macOS-arm64
-            os: macos-26
-            use_setup_swift: false
-          - label: macOS-x86_64
-            os: macos-15-intel
-            use_setup_swift: false
           - label: Linux-x86_64
             os: ubuntu-24.04
-            use_setup_swift: true
           - label: Linux-arm64
             os: ubuntu-24.04-arm
-            use_setup_swift: true
     runs-on: ${{ matrix.os }}
+    container:
+      image: swift:6.4.2-noble
     timeout-minutes: 45
     steps:
       - name: Setup · Check Out Sources
@@ -162,16 +158,52 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Linux System Libraries
-        if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libsqlite3-dev zstd
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends libsqlite3-dev zstd
 
-      - name: Setup · Swift Toolchain
-        if: matrix.use_setup_swift
-        uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9 # v3.0.0-beta.1
+      - name: Build & Archive · apple-docs
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          swift build -c release --product apple-docs
+          BIN="$(swift build -c release --show-bin-path)/apple-docs"
+          mkdir -p dist
+          cp "$BIN" dist/apple-docs
+          tar -czf "apple-docs-${LABEL}.tar.gz" -C dist apple-docs
+          sha256sum "apple-docs-${LABEL}.tar.gz" > "apple-docs-${LABEL}.tar.gz.sha256"
+
+      - name: Upload · Binary Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          swift-version: "6.4"
+          name: binary-${{ matrix.label }}
+          path: |
+            apple-docs-${{ matrix.label }}.tar.gz
+            apple-docs-${{ matrix.label }}.tar.gz.sha256
+          retention-days: 14
+
+  build-binaries-macos:
+    name: Build · Release Binary · ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS-arm64
+            os: macos-26
+          - label: macOS-x86_64
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Setup · Check Out Sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup · Swift 6.4.2 via swiftly
+        uses: g-cqd/swift-ci/setup-swift@91cb3b69effa158acf98585921a8c7a02abfdb68 # swift-ci 91cb3b6
+        with:
+          swift-version: "6.4.2"
 
       - name: Build & Archive · apple-docs
         env:
@@ -196,7 +228,7 @@ jobs:
   publish-release:
     name: Publish · GitHub Release
     runs-on: ubuntu-24.04
-    needs: [plan, crawl-and-pack-linux, build-binaries]
+    needs: [plan, crawl-and-pack-linux, build-binaries-linux, build-binaries-macos]
     if: needs.plan.outputs.should_publish == 'true'
     permissions:
       contents: write # creates/updates weekly snapshot GitHub Release and uploads corpus + binary assets
