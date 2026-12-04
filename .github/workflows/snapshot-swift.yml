@@ -39,6 +39,8 @@ jobs:
           mkdir -p darwin-assets/resources
           "$BIN" setup doctor || true
           "$BIN" setup sync-symbols --db darwin-assets/darwin-assets.db
+          "$BIN" setup stamp-codepoints --db darwin-assets/darwin-assets.db
+          "$BIN" setup prerender-symbols --db darwin-assets/darwin-assets.db --resources darwin-assets/resources
           "$BIN" setup sync-fonts --db darwin-assets/darwin-assets.db --resources darwin-assets/resources
           tar --zstd -cf darwin-assets.tar.zst -C darwin-assets .
 
