@@ -172,8 +172,9 @@ extension MCPServerDispatcher {
         guard !fontID.isEmpty else {
             throw JSONRPCError(code: JSONRPCError.invalidParams, message: "Invalid font resource URI.")
         }
+        let resourcesDir = reader.resourcesDirectory
         let result = try await reader.withConnection { conn in
-            try AssetRenderService.readFontFile(fontID: fontID, on: conn)
+            try AssetRenderService.readFontFile(fontID: fontID, resourcesDirectory: resourcesDir, on: conn)
         }
         return [.blob(uri: uri, mimeType: result.mimeType, base64: Data(result.bytes).base64EncodedString())]
     }

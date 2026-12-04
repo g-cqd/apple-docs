@@ -1,6 +1,4 @@
 public import AppleDocsSetup
-import AppleDocsSetupDarwin
-public import AppleDocsStorage
 import Foundation
 
 /// Cross-platform SF Symbols & Apple Font rendering service powering `render_sf_symbol` and
@@ -78,72 +76,6 @@ public enum AssetRenderService: Sendable {
             throw .ioFailure("Pre-rendered SVG not found for symbol '\(name)' (\(validScope)).")
         }
         return styleSVG(rawSVG, size: clampedSize, color: safeColor, background: safeBg)
-    }
-
-    /// Reads the raw bytes and MIME type of an indexed Apple font file (`apple_font_files.id`).
-    public static func readFontFile(
-        fontID: String,
-        on connection: SQLiteConnection
-    ) throws(SetupError) -> (bytes: [UInt8], mimeType: String) {
-        let row: SQLiteRow?
-        do {
-            row = try connection.queryOne(
-                "SELECT file_path, format FROM apple_font_files WHERE id = ? LIMIT 1",
-                bindings: [.text(fontID)]
-            )
-        } catch {
-            throw .ioFailure("Failed looking up Apple font '\(fontID)': \(error)")
-        }
-        guard let row, let filePath = try? row.optionalText(at: 0) else {
-            throw .ioFailure("Font file not found: \(fontID)")
-        }
-        let format = ((try? row.optionalText(at: 1)) ?? "").lowercased()
-        let mimeType =
-            switch format {
-                case "ttf": "font/ttf"
-                case "otf": "font/otf"
-                case "woff2": "font/woff2"
-                case "woff": "font/woff"
-                default: "application/octet-stream"
-            }
-        do {
-            let data = try Data(contentsOf: URL(fileURLWithPath: filePath))
-            return (Array(data), mimeType)
-        } catch {
-            throw .ioFailure("Font file missing on disk: \(filePath)")
-        }
-    }
-
-    /// Renders `text` with the Apple font identified by `fontID` in `apple_font_files`.
-    public static func renderFontTextSVG(
-        fontID: String,
-        text: String,
-        size: Double = 48,
-        on connection: SQLiteConnection
-    ) async throws -> String {
-        guard
-            let row = try connection.queryOne(
-                "SELECT file_path FROM apple_font_files WHERE id = ? LIMIT 1",
-                bindings: [.text(fontID)]
-            ),
-            let filePath = try row.optionalText(at: 0)
-        else {
-            throw SetupError.ioFailure("Unknown Apple font id '\(fontID)'.")
-        }
-        #if os(macOS)
-            return try DarwinFontRenderer.renderSVG(fontFilePath: filePath, text: text, pointSize: size)
-        #else
-            let clamped = Int(max(8, min(size, 512)).rounded())
-            let safeText = String(text.prefix(256))
-            let outcome = try await ScrubbedSubprocess.run(
-                executable: "hb-view",
-                arguments: ["--output-format=svg", "--font-size=\(clamped)", filePath, safeText]
-            )
-            guard outcome.exitCode == 0 else {
-                throw SetupError.commandFailed(tool: "hb-view", exitCode: outcome.exitCode, stderr: outcome.stderr)
-            }
-            return outcome.stdout
-        #endif
     }
 
     /// Validates an SF Symbol name (alphanumeric, `.`, `_`, `-` only; no path separators).

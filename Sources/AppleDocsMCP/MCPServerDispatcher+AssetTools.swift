@@ -40,10 +40,17 @@ extension MCPServerDispatcher {
         let text = args["text"].string ?? "AaBbCc 0123"
         let size = Double(args["size"].int ?? 96)  // Bun `renderFontText` default point size
         let dbPath = reader.databasePath
+        let resourcesDir = reader.resourcesDirectory
         let svg = try await renderWithPermit {
             let conn = try SQLiteConnection(path: dbPath, options: .readOnly)
             defer { conn.close() }
-            return try await AssetRenderService.renderFontTextSVG(fontID: fontID, text: text, size: size, on: conn)
+            return try await AssetRenderService.renderFontTextSVG(
+                fontID: fontID,
+                text: text,
+                size: size,
+                resourcesDirectory: resourcesDir,
+                on: conn
+            )
         }
         return .object([
             "text": .string(text),
