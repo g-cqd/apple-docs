@@ -39,6 +39,7 @@ extension WebAgentReadiness {
         }
         lines.append("Found \(results.count) relevant documentation pages (fetch any `.md` URL for full content):")
         lines.append("")
+        // @dl:disable -- Search-for-Agents Markdown hit rendering
         for (idx, hit) in results.enumerated() {
             let doc = hit.document
             let mdURL = "\(base)/docs/\(WebDocPath.safeKey(doc.path)).md"
@@ -61,6 +62,7 @@ extension WebAgentReadiness {
             lines.append("")
         }
         return lines.joined(separator: "\n")
+        // @dl:enable
     }
 
     /// Context-window-sized root `/llms.txt` linking to per-framework `/docs/<slug>/llms.txt` files.

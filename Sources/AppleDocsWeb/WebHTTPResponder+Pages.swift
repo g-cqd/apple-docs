@@ -72,6 +72,7 @@ extension WebHTTPResponder {
                 ?? 0
             return (syms, Int(pub), Int(priv))
         }
+        // @dl:disable -- Markdown representation for /symbols and /fonts pages
         if prefersMarkdown {
             let base = WebAgentReadiness.normalizedBase(site.baseURL)
             let sample = symbols.prefix(30)
@@ -113,6 +114,7 @@ extension WebHTTPResponder {
 
     private func searchPage(query: [String: String], prefersMarkdown: Bool) async throws -> ServerResponse {
         let text = (query["q"] ?? "").trimmingCharacters(in: .whitespaces)
+        // @dl:enable
         guard !text.isEmpty else {
             if prefersMarkdown {
                 let md =

@@ -46,6 +46,7 @@ extension WebHTTPResponder {
                 ORDER BY CASE scope WHEN 'public' THEN 0 ELSE 1 END, COALESCE(order_index, 999999), name
                 """
             )
+            // @dl:disable -- lightweight symbol index JSON row projection
             let symbols: [JSONValue] = try rows.map { row in
                 let categories = Self.parseJSONStringArray(try row.optionalText(at: 2))
                 let keywords = Self.parseJSONStringArray(try row.optionalText(at: 3))
@@ -65,6 +66,7 @@ extension WebHTTPResponder {
                 ])
             }
             return JavaScriptJSON.stringify(.object(["count": .int(Int64(symbols.count)), "symbols": .array(symbols)]))
+            // @dl:enable
         }
         return response(
             Array(payload.utf8),
@@ -169,14 +171,7 @@ extension WebHTTPResponder {
                 background: background,
                 resourcesDirectory: reader.resourcesDirectory
             )
-            return response(
-                Array(svg.utf8),
-                contentType: "image/svg+xml; charset=utf-8",
-                extraHeaders: [
-                    (.contentSecurityPolicy, Self.svgContentSecurityPolicy),
-                    (.cacheControl, "public, max-age=86400")
-                ]
-            )
+            return svgResponse(svg)
         } catch {
             return .status(.notFound)
         }

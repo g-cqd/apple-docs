@@ -30,7 +30,9 @@ public enum PlatformHTTPServer: Sendable {
         /// Bounded waiting queue depth for the bulkhead when `maxInflight > 0`.
         public var maxQueue: Int
 
+        // @dl:accept -- public server configuration initializer (field-list parameter shape)
         public init(
+            // @dl:disable -- server configuration initializer field list
             rateLimitPerMinute: Int = 300,
             trustCloudflareIP: Bool = false,
             contentSecurityPolicy: String? = "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
@@ -53,6 +55,7 @@ public enum PlatformHTTPServer: Sendable {
             self.maxInflight = maxInflight
             self.maxQueue = maxQueue
         }
+        // @dl:enable
     }
 
     /// Route prefixes used as bounded metrics labels for both the web and MCP servers.

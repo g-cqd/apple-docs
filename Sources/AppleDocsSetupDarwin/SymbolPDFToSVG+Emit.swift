@@ -104,6 +104,7 @@ extension SymbolPDFToSVG {
         }
         return "m" + String(hash & 0xFFFF_FFFF, radix: 36)
     }
+    // @dl:disable -- self-contained XML escaper in AppleDocsSetupDarwin
 
     private static func escapeXML(_ value: String) -> String {
         value
@@ -113,4 +114,5 @@ extension SymbolPDFToSVG {
             .replacing("\"", with: "&quot;")
             .replacing("'", with: "&apos;")
     }
+    // @dl:enable
 }

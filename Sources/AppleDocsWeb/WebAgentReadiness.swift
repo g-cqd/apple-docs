@@ -106,6 +106,7 @@ extension WebAgentReadiness {
     }
 
     /// RFC 9727 `/.well-known/api-catalog` (`application/linkset+json`).
+    // @dl:disable -- declarative RFC 9727 & SEP-1649 JSON manifests
     public static func apiCatalogJSON(baseURL: String) -> String {
         let base = normalizedBase(baseURL)
         let doc: JSONValue = .object([
@@ -191,4 +192,5 @@ extension WebAgentReadiness {
         ])
         return JavaScriptJSON.stringify(card)
     }
+    // @dl:enable
 }

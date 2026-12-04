@@ -6,6 +6,7 @@ import Foundation
 ///
 /// Compiles cleanly on both macOS and Linux: on non-macOS hosts every probe returns `nil` or throws
 /// ``SetupError/unsupportedOnPlatform(feature:)``, preserving a single cross-platform binary.
+// @dl:disable -- host diagnostic struct initializer field list
 public enum DarwinAssetLocator: Sendable {
     /// Discovered local Apple authoring bundle paths on a macOS host.
     public struct Discovery: Hashable, Sendable {
@@ -26,12 +27,15 @@ public enum DarwinAssetLocator: Sendable {
             self.xcodeDocumentationCachePath = xcodeDocumentationCachePath
         }
     }
+    // @dl:enable
 
     /// Standard macOS search candidates for `CoreGlyphs.bundle` (public symbols).
+    // @dl:disable -- declarative macOS CoreGlyphs / SF Symbols bundle candidate paths
     public static let coreGlyphsCandidates: [String] = [
         "/System/Library/CoreServices/CoreGlyphs.bundle",
         "/System/Library/PrivateFrameworks/SFSymbols.framework/Versions/A/Resources/CoreGlyphs.bundle"
     ]
+    // @dl:enable
 
     /// Standard macOS search candidates for `CoreGlyphsPrivate.bundle` (private symbols).
     public static let coreGlyphsPrivateCandidates: [String] = [

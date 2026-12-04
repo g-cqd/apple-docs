@@ -3,6 +3,7 @@ import AppleDocsCore
 import Foundation
 
 /// Block and inline DocC content-node walkers for ``WebDocCRenderer``.
+// @dl:disable -- DocC block and inline AST tag walkers
 extension WebDocCRenderer {
     static func renderBlocks(_ nodes: [JSON], depth: Int) -> String {
         guard depth <= 128 else { return "" }
@@ -25,18 +26,11 @@ extension WebDocCRenderer {
                 let lang = node["syntax"].string ?? "swift"
                 let code = (node["code"].array ?? []).compactMap(\.string).joined(separator: "\n")
                 return WebCodeHighlighter.renderCodeBlock(code, language: lang)
-            case "unorderedList":
+            case "unorderedList", "orderedList":
+                let tag = type == "orderedList" ? "ol" : "ul"
                 let items = (node["items"].array ?? [])
-                    .map {
-                        "<li>\(renderBlocks($0["content"].array ?? [], depth: depth + 1))</li>"
-                    }
-                return "<ul>\(items.joined())</ul>"
-            case "orderedList":
-                let items = (node["items"].array ?? [])
-                    .map {
-                        "<li>\(renderBlocks($0["content"].array ?? [], depth: depth + 1))</li>"
-                    }
-                return "<ol>\(items.joined())</ol>"
+                    .map { "<li>\(renderBlocks($0["content"].array ?? [], depth: depth + 1))</li>" }
+                return "<\(tag)>\(items.joined())</\(tag)>"
             case "aside":
                 let style = WebHTMLRenderer.escapeHTML(node["style"].string ?? "Note")
                 let inner = renderBlocks(node["content"].array ?? [], depth: depth + 1)
@@ -144,6 +138,7 @@ extension WebDocCRenderer {
         }
     }
 
+    // @dl:enable
     private static func isSafeHref(_ href: String) -> Bool {
         let lower = href.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return lower.hasPrefix("https://") || lower.hasPrefix("http://") || lower.hasPrefix("/")

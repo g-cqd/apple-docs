@@ -59,7 +59,8 @@ extension DarwinAppleFontsSync {
         let fileName = url.lastPathComponent
         let parsed = SFNTFontMetadata.parseAppleFilename(fileName)
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        let id = String(sha256Hex(Data("\(family.id):\(fileName)".utf8)).prefix(24))
+        let hashHex = sha256Hex(Data("\(family.id):\(fileName)".utf8))
+        let id = String(hashHex.unicodeScalars.prefix(24))
         let styleName: String? = parsed.italic ? "\(parsed.weight ?? "Regular") Italic" : parsed.weight
         let axesJSON = meta.axes.isEmpty ? nil : encodeAxesJSON(meta.axes)
         try connection.execute(

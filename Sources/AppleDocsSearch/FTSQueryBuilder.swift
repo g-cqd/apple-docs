@@ -53,9 +53,11 @@ public enum FTSQueryBuilder: Sendable {
 
     /// Short pure-ASCII English stopwords whose FTS5 prefix form (`"a"*`, `"on"*`) scans every matching
     /// dictionary term across 398k document bodies; matched as exact tokens instead.
+    // @dl:disable -- declarative stopword allowlist
     private static let exactOnlyStopwords: Set<String> = [
         "a", "an", "as", "at", "be", "by", "do", "if", "in", "is", "it", "no", "of", "on", "or", "so", "to", "up", "we"
     ]
+    // @dl:enable
 
     /// Builds a precision-preserving FTS5 expression for one whitespace-separated query word.
     private static func wordGroup(_ word: String) -> String? {

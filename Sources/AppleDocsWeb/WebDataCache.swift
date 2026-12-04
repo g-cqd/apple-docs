@@ -154,6 +154,7 @@ final class WebDataCache: Sendable {
     ) throws -> [UInt8]? {
         guard try connection.queryOne("SELECT slug FROM roots WHERE slug = ? LIMIT 1", bindings: [.text(slug)]) != nil
         else { return nil }
+        // @dl:disable -- SQLite tree-child query and JSON projection
         let edgeRows = try connection.query(
             """
             SELECT r.from_key, r.to_key
@@ -191,6 +192,7 @@ final class WebDataCache: Sendable {
             "edges": .array(edges),
             "docs": .object(docs)
         ]
+        // @dl:enable
         return Array(JavaScriptJSON.stringify(.object(payload)).utf8)
     }
 

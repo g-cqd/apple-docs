@@ -15,32 +15,25 @@ enum StoreZIPBuilder {
             let size = UInt32(truncatingIfNeeded: entry.data.count)
             let nameLen = UInt16(truncatingIfNeeded: nameBytes.count)
 
-            appendLE32(&local, 0x0403_4B50)
-            appendLE16(&local, 20)
-            appendLE16(&local, 0x0800)  // UTF-8 filename flag
-            appendLE16(&local, 0)  // STORE
-            appendLE16(&local, 0)
-            appendLE16(&local, 0x0021)  // fixed DOS date for deterministic ETag
-            appendLE32(&local, crc)
-            appendLE32(&local, size)
-            appendLE32(&local, size)
-            appendLE16(&local, nameLen)
-            appendLE16(&local, 0)
+            appendCommonHeader(
+                &local,
+                signature: 0x0403_4B50,
+                versionMadeBy: nil,
+                crc: crc,
+                size: size,
+                nameLen: nameLen
+            )
             local.append(contentsOf: nameBytes)
             local.append(contentsOf: entry.data)
 
-            appendLE32(&central, 0x0201_4B50)
-            appendLE16(&central, 0x031E)
-            appendLE16(&central, 20)
-            appendLE16(&central, 0x0800)
-            appendLE16(&central, 0)
-            appendLE16(&central, 0)
-            appendLE16(&central, 0x0021)
-            appendLE32(&central, crc)
-            appendLE32(&central, size)
-            appendLE32(&central, size)
-            appendLE16(&central, nameLen)
-            appendLE16(&central, 0)
+            appendCommonHeader(
+                &central,
+                signature: 0x0201_4B50,
+                versionMadeBy: 0x031E,
+                crc: crc,
+                size: size,
+                nameLen: nameLen
+            )
             appendLE16(&central, 0)
             appendLE16(&central, 0)
             appendLE16(&central, 0)
@@ -50,6 +43,7 @@ enum StoreZIPBuilder {
 
             offset &+= UInt32(truncatingIfNeeded: 30 + nameBytes.count + entry.data.count)
         }
+        // @dl:disable -- PKZIP EOCD + header binary packing
         let count = UInt16(truncatingIfNeeded: entries.count)
         let centralSize = UInt32(truncatingIfNeeded: central.count)
         var out = local
@@ -65,6 +59,29 @@ enum StoreZIPBuilder {
         return out
     }
 
+    private static func appendCommonHeader(
+        _ out: inout [UInt8],
+        signature: UInt32,
+        versionMadeBy: UInt16?,
+        crc: UInt32,
+        size: UInt32,
+        nameLen: UInt16
+    ) {
+        appendLE32(&out, signature)
+        if let versionMadeBy { appendLE16(&out, versionMadeBy) }
+        appendLE16(&out, 20)
+        appendLE16(&out, 0x0800)  // UTF-8 filename flag
+        appendLE16(&out, 0)  // STORE
+        appendLE16(&out, 0)
+        appendLE16(&out, 0x0021)  // fixed DOS date for deterministic ETag
+        appendLE32(&out, crc)
+        appendLE32(&out, size)
+        appendLE32(&out, size)
+        appendLE16(&out, nameLen)
+        appendLE16(&out, 0)
+    }
+
+    // @dl:enable
     private static func appendLE16(_ out: inout [UInt8], _ value: UInt16) {
         out.append(UInt8(value & 0xFF))
         out.append(UInt8((value >> 8) & 0xFF))

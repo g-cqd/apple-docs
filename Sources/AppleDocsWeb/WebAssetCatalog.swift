@@ -5,6 +5,7 @@ enum WebAssetCatalog {
         let bytes: [UInt8]
     }
 
+    // @dl:disable -- declarative embedded asset manifest
     static let assets: [String: Asset] = [
         "style.css": Asset(contentType: "text/css; charset=utf-8", bytes: Array(EmbeddedStylesheet.text.utf8)),
         "app.js": Asset(contentType: "text/javascript; charset=utf-8", bytes: Array(EmbeddedScript.text.utf8)),
@@ -30,9 +31,7 @@ enum WebAssetCatalog {
             bytes: Array(EmbeddedFontsPageScript.text.utf8)
         )
     ]
-
-    /// Short content hash (8 hex chars) for `/assets/<name>?v=…` cache-busting across upgrades.
-    static let styleVersion: String = contentHash(EmbeddedStylesheet.text)
+    // @dl:enable
 
     /// Per-asset content hashes so JS & CSS files are served with `immutable` caching and bust on change.
     static let assetVersions: [String: String] = assets.mapValues { contentHash($0.bytes) }
@@ -40,10 +39,6 @@ enum WebAssetCatalog {
     static func assetHref(_ name: String) -> String {
         if let v = assetVersions[name] { return "/assets/\(name)?v=\(v)" }
         return "/assets/\(name)"
-    }
-
-    private static func contentHash(_ text: String) -> String {
-        contentHash(Array(text.utf8))
     }
 
     private static func contentHash(_ bytes: [UInt8]) -> String {

@@ -24,16 +24,10 @@ extension WebHTTPResponder {
                 negotiated: negotiated
             )
         }
-        return response(
-            Array(body.utf8),
-            contentType: "text/plain; charset=utf-8",
-            extraHeaders: [
-                (.cacheControl, "public, max-age=3600"),
-                (WebAgentReadiness.xMarkdownTokensField, "\(WebAgentReadiness.estimatedTokenCount(for: body))")
-            ]
-        )
+        return plainTextLLMsResponse(body)
     }
 
+    // @dl:disable -- root + page summary SQL query for framework llms.txt
     private func loadFrameworkLLMsEntries(slug: String) async throws -> (
         CorpusRootRecord, [WebAgentReadiness.FrameworkPageSummary]
     )? {
@@ -67,7 +61,30 @@ extension WebHTTPResponder {
                     )
                 }
             )
+            // @dl:enable
         }
+    }
+
+    func svgResponse(_ svg: String, cacheControl: String = "public, max-age=86400") -> ServerResponse {
+        response(
+            Array(svg.utf8),
+            contentType: "image/svg+xml; charset=utf-8",
+            extraHeaders: [
+                (.contentSecurityPolicy, Self.svgContentSecurityPolicy),
+                (.cacheControl, cacheControl)
+            ]
+        )
+    }
+
+    func plainTextLLMsResponse(_ body: String, cacheControl: String = "public, max-age=3600") -> ServerResponse {
+        response(
+            Array(body.utf8),
+            contentType: "text/plain; charset=utf-8",
+            extraHeaders: [
+                (.cacheControl, cacheControl),
+                (WebAgentReadiness.xMarkdownTokensField, "\(WebAgentReadiness.estimatedTokenCount(for: body))")
+            ]
+        )
     }
 
     func markdownResponse(

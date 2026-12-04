@@ -93,24 +93,40 @@ enum WebMarkdownBlockRenderer {
         return out
     }
 
-    /// Converts leaked Bun v31 HTML-converter `@@FENCE ... @@/FENCE` tokens into inline code spans.
-    private static func cleanLegacyFenceMarkers(_ text: String) -> String {
+    /// Replaces every `open ... close` delimited span in `text` via `transform`.
+    static func replaceDelimited(
+        in text: String,
+        open openDelim: String,
+        close closeDelim: String,
+        transform: (Substring) -> String?
+    ) -> String {
+        guard text.contains(openDelim) else { return text }
         var out = ""
         out.reserveCapacity(text.count)
         var rest = Substring(text)
-        while let open = rest.range(of: "@@FENCE") {
+        while let open = rest.range(of: openDelim) {
             out += rest[..<open.lowerBound]
             let after = rest[open.upperBound...]
-            if let close = after.range(of: "@@/FENCE") {
-                let inner = after[..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-                out += inner.isEmpty ? "" : "`\(inner)`"
-                rest = after[close.upperBound...]
-            } else {
-                rest = after
+            guard let close = after.range(of: closeDelim),
+                let replacement = transform(after[..<close.lowerBound])
+            else {
+                out += rest[open.lowerBound...]
+                return out
             }
+            out += replacement
+            rest = after[close.upperBound...]
         }
         out += rest
-        return out.replacing("@@/FENCE", with: "")
+        return out
+    }
+
+    /// Converts leaked Bun v31 HTML-converter `@@FENCE ... @@/FENCE` tokens into inline code spans.
+    private static func cleanLegacyFenceMarkers(_ text: String) -> String {
+        replaceDelimited(in: text, open: "@@FENCE", close: "@@/FENCE") { inner in
+            let trimmed = inner.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "" : "`\(trimmed)`"
+        }
+        .replacing("@@/FENCE", with: "")
     }
 
     private static func angleWrapSpacedDestinations(_ text: String) -> String {
@@ -150,66 +166,22 @@ enum WebMarkdownBlockRenderer {
     }
 
     private static func stripHTMLComments(_ text: String) -> String {
-        guard text.contains("<!--") else { return text }
-        var out = ""
-        out.reserveCapacity(text.count)
-        var rest = Substring(text)
-        while let open = rest.range(of: "<!--") {
-            out += rest[..<open.lowerBound]
-            guard let close = rest[open.upperBound...].range(of: "-->") else {
-                return out
-            }
-            rest = rest[close.upperBound...]
-        }
-        out += rest
-        return out
+        replaceDelimited(in: text, open: "<!--", close: "-->") { _ in "" }
     }
 
     private static func expandDocReferences(_ text: String) -> String {
-        var out = ""
-        out.reserveCapacity(text.count)
-        var rest = Substring(text)
-        while let open = rest.range(of: "<doc:") {
-            out += rest[..<open.lowerBound]
-            let after = rest[open.upperBound...]
-            guard let close = after.firstIndex(of: ">") else {
-                out += rest[open.lowerBound...]
-                return out
-            }
-            let rawRef = String(after[..<close])
-            let parts = rawRef.split(separator: "#", maxSplits: 1)
+        replaceDelimited(in: text, open: "<doc:", close: ">") { rawRef in
+            let parts = String(rawRef).split(separator: "#", maxSplits: 1)
             let page = String(parts[0])
             let section = parts.count > 1 ? String(parts[1]) : nil
             let label =
                 if let section {
-                    "\(humanizeDocSlug(page)) — \(humanizeDocSlug(section))"
+                    "\(WebHTMLRenderer.humanizeSlug(page)) — \(WebHTMLRenderer.humanizeSlug(section))"
                 } else {
-                    humanizeDocSlug(page)
+                    WebHTMLRenderer.humanizeSlug(page)
                 }
             let encoded = page.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? page
-            out += "[\(label)](/search?q=\(encoded))"
-            rest = after[after.index(after: close)...]
+            return "[\(label)](/search?q=\(encoded))"
         }
-        out += rest
-        return out
-    }
-
-    private static func humanizeDocSlug(_ raw: String) -> String {
-        var out = ""
-        var prevLower = false
-        for ch in raw {
-            if ch == "-" || ch == "_" {
-                out.append(" ")
-                prevLower = false
-            } else if ch.isUppercase, prevLower {
-                out.append(" ")
-                out.append(ch)
-                prevLower = false
-            } else {
-                out.append(ch)
-                prevLower = ch.isLowercase
-            }
-        }
-        return out.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }

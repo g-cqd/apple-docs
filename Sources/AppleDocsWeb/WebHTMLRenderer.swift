@@ -200,17 +200,11 @@ public enum WebHTMLRenderer: Sendable {
         return "<ul class=\"link-list\">\(items.joined())</ul>"
     }
 
-    private static func inferredSearchQuery(from rawPath: String) -> String {
-        var path = rawPath.split(separator: "?", maxSplits: 1).first.map(String.init) ?? rawPath
-        while path.hasPrefix("/") { path.removeFirst() }
-        while path.hasSuffix("/") { path.removeLast() }
-        if path.hasPrefix("docs/") { path = String(path.dropFirst(5)) }
-        if path.hasPrefix("doc/") { path = String(path.dropFirst(4)) }
-        let segs = path.split(separator: "/").suffix(2).map(String.init)
-        let decoded = segs.joined(separator: " ").removingPercentEncoding ?? segs.joined(separator: " ")
+    /// Splits camelCase/kebab/snake identifiers into space-separated human words.
+    static func humanizeSlug(_ raw: String) -> String {
         var out = ""
         var prevLowerOrDigit = false
-        for ch in decoded {
+        for ch in raw {
             if ch == "-" || ch == "_" {
                 out.append(" ")
                 prevLowerOrDigit = false
@@ -224,5 +218,16 @@ public enum WebHTMLRenderer: Sendable {
             }
         }
         return out.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    private static func inferredSearchQuery(from rawPath: String) -> String {
+        var path = rawPath.split(separator: "?", maxSplits: 1).first.map(String.init) ?? rawPath
+        while path.hasPrefix("/") { path.removeFirst() }
+        while path.hasSuffix("/") { path.removeLast() }
+        if path.hasPrefix("docs/") { path = String(path.dropFirst(5)) }
+        if path.hasPrefix("doc/") { path = String(path.dropFirst(4)) }
+        let segs = path.split(separator: "/").suffix(2).map(String.init)
+        let decoded = segs.joined(separator: " ").removingPercentEncoding ?? segs.joined(separator: " ")
+        return humanizeSlug(decoded)
     }
 }

@@ -189,6 +189,7 @@ public final class CorpusStore {
         return Int(try row.integer(at: 0))
     }
 
+    // @dl:disable -- SQL row decoder for CorpusRootRecord
     private static func decodeRoot(_ row: SQLiteRow) throws(SQLiteError) -> CorpusRootRecord {
         CorpusRootRecord(
             slug: try row.text(at: 0),
@@ -201,6 +202,7 @@ public final class CorpusStore {
             indexETag: try row.optionalText(at: 7)
         )
     }
+    // @dl:enable
 
     static func decodeDocumentKey(_ row: SQLiteRow, column: Int) throws(SQLiteError) -> DocumentKey {
         let raw = try row.text(at: column)

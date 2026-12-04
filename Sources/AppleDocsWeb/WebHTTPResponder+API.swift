@@ -105,6 +105,7 @@ extension WebHTTPResponder {
 
     private func handleAPIFilters() async throws -> ServerResponse {
         let json = try await reader.withConnection { conn -> String in
+            // @dl:disable -- SQLite facet query for /api/filters
             let fwRows = try conn.query(
                 """
                 SELECT DISTINCT COALESCE(r.display_name, d.framework) AS label, d.framework AS value
@@ -128,6 +129,7 @@ extension WebHTTPResponder {
                     GROUP BY year ORDER BY year DESC
                     """
                 )) ?? []
+            // @dl:enable
             let years: [JSONValue] = yearRows.compactMap { row in
                 guard let y = try? row.integer(at: 0), let c = try? row.integer(at: 1) else { return nil }
                 return .object(["year": .int(y), "count": .int(c)])

@@ -24,6 +24,7 @@ public enum WebCodeHighlighter: Sendable {
         return byExt == .plain ? nil : byExt
     }
 
+    // @dl:disable -- declarative language alias map
     private static let extraAliases: [String: Language] = [
         "occ": .objectiveC,
         "obj-c": .objectiveC,
@@ -44,6 +45,7 @@ public enum WebCodeHighlighter: Sendable {
         "jsx": .javascript,
         "tsx": .typescript
     ]
+    // @dl:enable
 
     /// Highlights `code` in `language` into `<pre class="shiki"><code class="language-...">…</code></pre>`.
     /// Supports `diff` line highlighting (`+`/`-`/`@@`), `AemiLexers` 22-language token highlighting, and
@@ -79,6 +81,7 @@ public enum WebCodeHighlighter: Sendable {
 
     /// Lightweight language heuristic for untagged code blocks (e.g. Apple Archive C/XML/Swift snippets).
     /// Deliberately conservative: single-line URLs, CLI usage blocks, and plain text stay unhighlighted.
+    // @dl:disable -- conservative language keyword heuristics
     private static func guessLanguage(for code: String) -> String? {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 12, trimmed.count <= byteLimit else { return nil }
@@ -104,6 +107,7 @@ public enum WebCodeHighlighter: Sendable {
         }
         return nil
     }
+    // @dl:enable
 
     /// Returns escaped HTML with `<span class="hl-...">` token spans (no wrapping `<pre><code>`).
     public static func highlightInnerHTML(_ code: String, language rawLanguage: String?) -> String {
@@ -116,6 +120,7 @@ public enum WebCodeHighlighter: Sendable {
 
         var out = ""
         out.reserveCapacity(bytes.count + tokens.count * 24)
+        let utf8 = code.utf8
         var pos = 0
         for token in tokens {
             let range = token.byteRange
@@ -123,15 +128,20 @@ public enum WebCodeHighlighter: Sendable {
                 let cssClass = cssClass(for: token.role)
             else { continue }
             if range.lowerBound > pos {
-                out += XMLEscape.escaped(String(decoding: bytes[pos ..< range.lowerBound], as: UTF8.self))
+                let s = utf8.index(utf8.startIndex, offsetBy: pos)
+                let e = utf8.index(utf8.startIndex, offsetBy: range.lowerBound)
+                out += XMLEscape.escaped(String(code[s ..< e]))
             }
+            let ts = utf8.index(utf8.startIndex, offsetBy: range.lowerBound)
+            let te = utf8.index(utf8.startIndex, offsetBy: range.upperBound)
             out += "<span class=\"\(cssClass)\">"
-            out += XMLEscape.escaped(String(decoding: bytes[range], as: UTF8.self))
+            out += XMLEscape.escaped(String(code[ts ..< te]))
             out += "</span>"
             pos = range.upperBound
         }
         if pos < bytes.count {
-            out += XMLEscape.escaped(String(decoding: bytes[pos...], as: UTF8.self))
+            let tailStart = utf8.index(utf8.startIndex, offsetBy: pos)
+            out += XMLEscape.escaped(String(code[tailStart...]))
         }
         return out
     }

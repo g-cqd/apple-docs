@@ -162,14 +162,7 @@ extension WebHTTPResponder {
         do {
             let roots = try await reader.withStore { try CorpusQueryService.listFrameworks(on: $0) }
             let md = WebAgentReadiness.renderRootLLMsTxt(frameworks: roots, baseURL: site.baseURL)
-            return response(
-                Array(md.utf8),
-                contentType: "text/plain; charset=utf-8",
-                extraHeaders: [
-                    (.cacheControl, "public, max-age=3600"),
-                    (WebAgentReadiness.xMarkdownTokensField, "\(WebAgentReadiness.estimatedTokenCount(for: md))")
-                ]
-            )
+            return plainTextLLMsResponse(md)
         } catch {
             let base = WebAgentReadiness.normalizedBase(site.baseURL)
             return response(

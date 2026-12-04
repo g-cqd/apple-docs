@@ -59,9 +59,7 @@ import Foundation
                                 bytes,
                                 options: SymbolPDFToSVG.RenderOptions(name: name, pointSize: 128, color: "#000000")
                             )
-                            let tmp = "\(target).tmp-\(tmpSuffix)"
-                            try Data(svg.utf8).write(to: URL(fileURLWithPath: tmp))
-                            rename(tmp, target)
+                            try Data(svg.utf8).write(to: URL(fileURLWithPath: target), options: .atomic)
                             local.rendered += 1
                         } catch {
                             local.failedCount += 1

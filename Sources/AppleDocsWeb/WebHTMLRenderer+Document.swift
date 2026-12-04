@@ -192,6 +192,7 @@ extension WebHTMLRenderer {
     private static func linkSection(
         id: String,
         heading: String,
+        // @dl:disable -- document sidebar link section and breadcrumbs
         _ groups: [(title: String?, items: [PublicRelatedDocument])]
     ) -> String {
         guard !groups.isEmpty else { return "" }
@@ -221,4 +222,5 @@ extension WebHTMLRenderer {
         crumbs.append((view.title, nil))
         return crumbs
     }
+    // @dl:enable
 }

@@ -35,6 +35,7 @@ public struct PublicDocumentDetail: Hashable, Sendable, Codable {
     /// Renders the document into clean offline Markdown (matching MCP `read_doc` and CLI `read`).
     public func renderMarkdown() -> String {
         var lines: [String] = ["# \(document.title)"]
+        // @dl:disable -- document Markdown header rendering
         if let roleHeading = document.roleHeading, !roleHeading.isEmpty {
             lines.append("*\(roleHeading) — \(document.framework)*")
         } else {
@@ -50,6 +51,7 @@ public struct PublicDocumentDetail: Hashable, Sendable, Codable {
             lines.append(declaration)
             lines.append("```")
         }
+        // @dl:enable
         for section in bodySections {
             lines.append("")
             if let heading = section.heading, !heading.isEmpty {

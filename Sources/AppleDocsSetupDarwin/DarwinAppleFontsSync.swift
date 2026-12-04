@@ -64,6 +64,7 @@ public enum DarwinAppleFontsSync: Sendable {
     }
 
     /// Official Apple font families (identical catalog to Bun's `APPLE_FONT_FAMILIES`).
+    // @dl:disable -- declarative Apple font family catalog
     public static let families: [FamilySpec] = [
         FamilySpec(
             id: "sf-pro",
@@ -122,6 +123,7 @@ public enum DarwinAppleFontsSync: Sendable {
             filenamePrefixes: ["sf-hebrew-", "sf-hebrew.", "sfhebrew"]
         )
     ]
+    // @dl:enable
 
     static let fontExtensions: Set<String> = ["ttf", "otf", "ttc", "dfont"]
 

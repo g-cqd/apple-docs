@@ -97,6 +97,7 @@ public struct SearchFilters: Sendable {
     }
 
     /// Numeric dotted-version comparison (`compareVersions`).
+    // @dl:disable -- numeric version component comparator
     static func compareVersions(_ left: String, _ right: String) -> Int {
         let lhs = versionParts(left)
         let rhs = versionParts(right)
@@ -106,6 +107,7 @@ public struct SearchFilters: Sendable {
         }
         return 0
     }
+    // @dl:enable
 
     private static func versionParts(_ version: String) -> [Int] {
         version.split { !$0.isASCII || !$0.isNumber }.compactMap { Int($0) }
