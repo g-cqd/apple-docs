@@ -1,3 +1,4 @@
+import AppleDocsCore
 public import AppleDocsSetup
 import AppleDocsSetupDarwin
 public import AppleDocsStorage
@@ -45,7 +46,7 @@ extension AssetRenderService {
                 default: "application/octet-stream"
             }
         do {
-            let data = try Data(contentsOf: URL(fileURLWithPath: filePath))
+            let data = try BoundedFileReader.readData(atPath: filePath, maxBytes: 64 * 1_048_576)
             return (Array(data), mimeType)
         } catch {
             throw .ioFailure("Font file missing on disk: \(filePath)")

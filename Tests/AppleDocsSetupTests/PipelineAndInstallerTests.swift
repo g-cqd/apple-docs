@@ -85,7 +85,10 @@ struct PipelineAndInstallerTests {
             into: dstDir.path
         )
 
-        let installed = try String(contentsOf: dstDir.appendingPathComponent("manifest.json"), encoding: .utf8)
+        let installed = try BoundedFileReader.readUTF8(
+            at: dstDir.appendingPathComponent("manifest.json"),
+            maxBytes: 1_048_576
+        )
         #expect(installed == "{\"version\":1}\n")
     }
 }

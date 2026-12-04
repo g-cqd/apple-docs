@@ -90,6 +90,7 @@ public enum AppleDocsKernels: Sendable {
         backend: Backend = .fastest
     ) -> Double {
         guard dimensions > 0, query.count >= dimensions, packedPayload.count >= dimensions + 4 else { return 0 }
+        // @dl:accept -- independent 4-byte little-endian scale decode inside kernel wrapper
         let scaleBits =
             UInt32(packedPayload[dimensions])
             | (UInt32(packedPayload[dimensions + 1]) << 8)

@@ -1,3 +1,4 @@
+import AppleDocsCore
 import AppleDocsSetup
 public import AppleDocsStorage
 import Foundation
@@ -199,7 +200,7 @@ public enum DarwinCoreGlyphsSync: Sendable {
         }
 
         private static func readPlistDictionary(at url: URL) -> [String: Any] {
-            guard let data = try? Data(contentsOf: url),
+            guard let data = try? BoundedFileReader.readData(at: url, maxBytes: 32 * 1_048_576),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
                 let dict = plist as? [String: Any]
             else { return [:] }
@@ -207,7 +208,7 @@ public enum DarwinCoreGlyphsSync: Sendable {
         }
 
         private static func readPlistArray(at url: URL) -> [Any] {
-            guard let data = try? Data(contentsOf: url),
+            guard let data = try? BoundedFileReader.readData(at: url, maxBytes: 32 * 1_048_576),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
                 let array = plist as? [Any]
             else { return [] }

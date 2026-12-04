@@ -1,3 +1,4 @@
+import AppleDocsCore
 public import AppleDocsSetup
 import Foundation
 
@@ -67,7 +68,7 @@ public enum AssetRenderService: Sendable {
                 relative: relative,
                 insideRoot: symbolsRoot
             )
-            if let loaded = try? String(contentsOfFile: filePath, encoding: .utf8) {
+            if let loaded = try? BoundedFileReader.readUTF8(atPath: filePath, maxBytes: 4 * 1_048_576) {
                 rawSVG = loaded
                 break
             }

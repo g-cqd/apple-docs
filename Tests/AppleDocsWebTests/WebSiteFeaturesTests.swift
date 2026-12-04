@@ -86,16 +86,16 @@ struct WebSiteFeaturesTests {
             outputDirectory: out,
             options: StaticSiteBuilder.Options(site: WebSiteConfiguration(baseURL: "https://docs.example"))
         )
-        let index = try String(contentsOfFile: "\(out)/search/title-index.json", encoding: .utf8)
+        let index = try BoundedFileReader.readUTF8(atPath: "\(out)/search/title-index.json", maxBytes: 4 * 1_048_576)
         #expect(
             index.hasPrefix(
                 #"{"v":2,"frameworks":["swiftui"],"keys":["swiftui/text","swiftui/view","swiftui/view/body-8kl5o"]"#
             )
         )
         #expect(index.contains(#""titles":["Text","View","body"]"#))
-        let page = try String(contentsOfFile: "\(out)/search/index.html", encoding: .utf8)
+        let page = try BoundedFileReader.readUTF8(atPath: "\(out)/search/index.html", maxBytes: 4 * 1_048_576)
         #expect(page.contains(#"data-static-search="/search/title-index.json""#))
-        let js = try String(contentsOfFile: "\(out)/assets/app.js", encoding: .utf8)
+        let js = try BoundedFileReader.readUTF8(atPath: "\(out)/assets/app.js", maxBytes: 4 * 1_048_576)
         #expect(js.contains("data-static-search"))
     }
 }

@@ -152,7 +152,7 @@ extension WebHTTPResponder {
                         fileName: fileName,
                         resourcesDirectory: resourcesDir
                     )
-                    if let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)) {
+                    if let data = try? BoundedFileReader.readData(atPath: filePath, maxBytes: 64 * 1_048_576) {
                         out.append(StoreZIPBuilder.Entry(name: fileName, data: Array(data)))
                     }
                 }

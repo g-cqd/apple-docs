@@ -1,4 +1,5 @@
 import AemiHTTP
+import AppleDocsCore
 import AppleDocsWeb
 import Foundation
 import Testing
@@ -173,7 +174,16 @@ struct WebPagesTests {
             .deletingLastPathComponent().appendingPathComponent("Sources/AppleDocsWeb/Resources")
         for name in ["app.js", "style.css"] {
             let served = await responder.respond(to: HTTPRequest(method: .get, path: "/assets/\(name)")).body
-            #expect(served == Array(try Data(contentsOf: resources.appendingPathComponent(name))), "\(name)")
+            #expect(
+                served
+                    == Array(
+                        try BoundedFileReader.readData(
+                            at: resources.appendingPathComponent(name),
+                            maxBytes: 4 * 1_048_576
+                        )
+                    ),
+                "\(name)"
+            )
         }
     }
 }

@@ -1,3 +1,4 @@
+import AppleDocsCore
 import Foundation
 
 /// Pure-Swift cross-platform SFNT (TrueType / OpenType) binary font inspector and Apple font
@@ -80,7 +81,7 @@ public struct SFNTFontMetadata: Hashable, Sendable, Codable {
 
     /// Inspects a font file on disk by reading its bytes safely.
     public static func inspect(fileAtPath path: String) -> Self {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) else {
+        guard let data = try? BoundedFileReader.readData(atPath: path, maxBytes: 64 * 1_048_576) else {
             return Self(isValidSFNT: false, isVariable: false, axes: [])
         }
         return inspect(bytes: Array(data))

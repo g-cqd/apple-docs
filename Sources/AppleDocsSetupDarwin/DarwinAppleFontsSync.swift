@@ -156,14 +156,16 @@ public enum DarwinAppleFontsSync: Sendable {
                 do {
                     let dmgPath = originalsDir.appendingPathComponent("\(family.id).dmg").path
                     if try await downloader(family.sourceURL, dmgPath) { downloadedCount += 1 }
-                    let dmgBytes = try Data(contentsOf: URL(fileURLWithPath: dmgPath), options: .mappedIfSafe)
+                    let dmgHash = try SnapshotVerifier.sha256Hex(fileAtPath: dmgPath)
+                    let dmgAttrs = try FileManager.default.attributesOfItem(atPath: dmgPath)
+                    let dmgSize = (dmgAttrs[.size] as? NSNumber)?.int64Value ?? 0
                     let familyDir = extractedDir.appendingPathComponent(family.id, isDirectory: true).path
                     let files = try await extractDMGFonts(dmgPath: dmgPath, into: familyDir)
                     extractedCount += files.count
                     try upsertFamily(
                         family,
-                        sha256: sha256Hex(dmgBytes),
-                        size: Int64(dmgBytes.count),
+                        sha256: dmgHash,
+                        size: dmgSize,
                         status: "downloaded",
                         on: store.connection
                     )

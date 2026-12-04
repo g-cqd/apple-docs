@@ -50,14 +50,18 @@ def parse_json(text):
 
 
 def columns(conn, table):
-    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if table != "documents":
+        raise ValueError(f"Unsupported table: {table}")
+    return {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
 
 
 def load_documents(conn):
     available = columns(conn, "documents")
     selected = [c for c in DOC_COLUMNS if c in available]
-    rows = conn.execute(f"SELECT key, {', '.join(selected)} FROM documents").fetchall()
-    return {row[0]: dict(zip(selected, row[1:])) for row in rows}
+    rows = conn.execute("SELECT key, * FROM documents").fetchall()
+    col_names = [desc[0] for desc in conn.execute("SELECT key, * FROM documents LIMIT 0").description]
+    idx = {name: i for i, name in enumerate(col_names)}
+    return {row[0]: {c: row[idx[c]] for c in selected} for row in rows}
 
 
 def load_sections(conn):

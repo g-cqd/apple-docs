@@ -1,3 +1,4 @@
+import AppleDocsTestSupport
 import Foundation
 import Testing
 
@@ -25,8 +26,12 @@ struct EmbeddedResourcesTests {
     ])
     func `generated source embeds its resource verbatim`(target: String, resource: String, typeName: String) throws {
         let sources = Self.root.appendingPathComponent("Sources/\(target)")
-        let original = try String(contentsOf: sources.appendingPathComponent("Resources/\(resource)"), encoding: .utf8)
-        let generated = try String(contentsOf: sources.appendingPathComponent("\(typeName).swift"), encoding: .utf8)
+        let original = try #require(
+            RepositoryFiles.readBoundedUTF8(at: sources.appendingPathComponent("Resources/\(resource)"))
+        )
+        let generated = try #require(
+            RepositoryFiles.readBoundedUTF8(at: sources.appendingPathComponent("\(typeName).swift"))
+        )
         #expect(generated.contains("enum \(typeName) {"))
         // swift-format's layout: every non-empty line indented 8 spaces (stripped by Swift with the closing
         // delimiter's indentation); an empty last line keeps the file's trailing newline in the value.
@@ -36,7 +41,9 @@ struct EmbeddedResourcesTests {
     }
 
     @Test func `no target ships a SwiftPM resource bundle`() throws {
-        let manifest = try String(contentsOf: Self.root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        let manifest = try #require(
+            RepositoryFiles.readBoundedUTF8(at: Self.root.appendingPathComponent("Package.swift"))
+        )
         let shipped = manifest.components(separatedBy: "testTarget(").first ?? manifest
         #expect(!shipped.contains("resources:"))
     }

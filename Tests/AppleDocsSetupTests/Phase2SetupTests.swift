@@ -32,7 +32,7 @@ struct Phase2SetupTests {
         #expect(built.archiveBytes > 0)
         #expect(SnapshotBuilder.hasAvailableDiskSpace(atPath: tempDir.path, minimumBytes: 1_024))
 
-        let sidecar = try String(contentsOfFile: built.checksumPath, encoding: .utf8)
+        let sidecar = try BoundedFileReader.readUTF8(atPath: built.checksumPath, maxBytes: 16_384)
         let installDir = tempDir.appendingPathComponent("installed", isDirectory: true).path
         try await SnapshotInstaller.installLocalArchive(
             archivePath: built.archivePath,

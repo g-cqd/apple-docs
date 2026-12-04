@@ -23,11 +23,19 @@ public enum RepositoryFiles: Sendable {
             }
             while let entry = enumerator.nextObject() as? URL {
                 guard entry.pathExtension == "swift" else { continue }
-                guard let text = try? String(contentsOf: entry, encoding: .utf8) else { continue }
+                guard let text = readBoundedUTF8(at: entry, maxBytes: 4 * 1_048_576) else { continue }
                 let relative = entry.path.replacingOccurrences(of: root.path + "/", with: "")
                 results.append((name: entry.lastPathComponent, path: relative, text: text))
             }
         }
         return results.sorted { $0.path < $1.path }
+    }
+
+    /// Reads up to `maxBytes` of UTF-8 text from a repository file via a bounded `FileHandle`.
+    public static func readBoundedUTF8(at url: URL, maxBytes: Int = 4 * 1_048_576) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: maxBytes + 1), data.count <= maxBytes else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }

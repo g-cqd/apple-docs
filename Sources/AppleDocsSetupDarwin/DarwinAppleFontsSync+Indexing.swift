@@ -1,3 +1,4 @@
+import AppleDocsCore
 import AppleDocsSetup
 import AppleDocsStorage
 import Crypto
@@ -58,7 +59,7 @@ extension DarwinAppleFontsSync {
     ) throws {
         let fileName = url.lastPathComponent
         let parsed = SFNTFontMetadata.parseAppleFilename(fileName)
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        let data = try BoundedFileReader.readData(at: url, maxBytes: 64 * 1_048_576)
         let hashHex = sha256Hex(Data("\(family.id):\(fileName)".utf8))
         let id = String(hashHex.unicodeScalars.prefix(24))
         let styleName: String? = parsed.italic ? "\(parsed.weight ?? "Regular") Italic" : parsed.weight
