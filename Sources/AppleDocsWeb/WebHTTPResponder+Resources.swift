@@ -19,7 +19,11 @@ extension WebHTTPResponder {
         if path.hasPrefix("/assets/") {
             let name = String(path.dropFirst("/assets/".count))
             guard let asset = WebAssetCatalog.asset(named: name) else { return .status(.notFound) }
-            return response(asset.bytes, contentType: asset.contentType)
+            return response(
+                asset.bytes,
+                contentType: asset.contentType,
+                extraHeaders: [(.cacheControl, "public, max-age=31536000, immutable")]
+            )
         }
         if path.hasPrefix("/data/search/") {
             return await searchDataResource(path: path)

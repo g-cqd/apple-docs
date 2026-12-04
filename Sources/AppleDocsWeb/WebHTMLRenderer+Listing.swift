@@ -93,11 +93,17 @@ extension WebHTMLRenderer {
         return
             results.map { result -> String in
                 let doc = result.document
-                let abstract = doc.abstract.map { "<p>\(WebMarkdownBlockRenderer.renderInline($0))</p>" } ?? ""
+                let kindBadge = doc.kind.map { "<span class=\"badge badge-role\">\(escapeHTML($0))</span>" } ?? ""
+                let abstract =
+                    doc.abstract.map {
+                        "<p class=\"result-card-abstract\">\(WebMarkdownBlockRenderer.renderInline($0))</p>"
+                    } ?? ""
                 return
                     "<a href=\"\(escapeHTML(WebDocPath.href(doc.path)))\" class=\"search-result-card\">"
-                    + "<div class=\"search-result-title\">\(escapeHTML(doc.title))</div>"
-                    + "<span class=\"badge badge-framework\">\(escapeHTML(doc.framework))</span>\(abstract)</a>"
+                    + "<div class=\"result-card-header\">"
+                    + "<span class=\"result-card-title\">\(escapeHTML(doc.title))</span>"
+                    + "<span class=\"result-card-badges\"><span class=\"badge badge-framework\">\(escapeHTML(doc.framework))</span>\(kindBadge)</span>"
+                    + "</div>\(abstract)</a>"
             }
             .joined(separator: "\n")
     }
