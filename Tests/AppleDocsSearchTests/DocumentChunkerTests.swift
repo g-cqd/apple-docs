@@ -54,4 +54,24 @@ struct DocumentChunkerTests {
         #expect(EmbeddingQuantizer.signBits(vector) == [213])
         #expect(EmbeddingQuantizer.int8(vector) == [64, 224, 16, 129, 0, 0, 0, 89, 4, 2, 1, 60])
     }
+
+    @Test func `prepends Contextual Retrieval framework and role header when provided`() {
+        let chunks = DocumentChunker.chunks(
+            title: "ModelContainer",
+            abstract: "Manages an app's schema and model storage configuration.",
+            headings: "Overview",
+            sections: [
+                DocumentSectionRecord(
+                    sectionKind: "discussion",
+                    heading: "Migrations",
+                    contentText: "Provide a SchemaMigrationPlan to migrate persistent stores across versions."
+                )
+            ],
+            framework: "SwiftData",
+            roleHeading: "Class"
+        )
+        #expect(chunks.count == 2)
+        #expect(chunks[0].hasPrefix("SwiftData — ModelContainer (Class). "))
+        #expect(chunks[1].hasPrefix("SwiftData — ModelContainer (Class): Migrations. "))
+    }
 }

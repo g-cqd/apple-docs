@@ -110,5 +110,13 @@ struct SearchHotPathTests {
         )
         // Non-stopword 2-letter technical tokens still get prefix matching (`os` -> `oslog`, `ui` -> `uiview`).
         #expect(FTSQueryBuilder.buildLexicalQuery("os ui") == #""os"* "ui"*"#)
+        // Multi-word queries with parenthesized CamelCase OR-groups MUST emit explicit `AND` (FTS5 syntax bug fix).
+        let multiCamel = FTSQueryBuilder.buildLexicalQuery("WKWebView evaluateJavaScript")
+        #expect(multiCamel.contains(") AND ("))
+        #expect(multiCamel.contains(#""wk""#))
+        #expect(multiCamel.contains(#""web""#))
+        #expect(multiCamel.contains(#""view""#))
+        #expect(multiCamel.contains(#""evaluate""#))
+        #expect(multiCamel.contains(#""script""#))
     }
 }

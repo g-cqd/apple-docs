@@ -1,15 +1,23 @@
+import AemiSearch
 public import AppleDocsStorage
 
 /// The binary vector index Bun's semantic tier scans (`search/semantic.js` `loadVectors`): chunk vectors
 /// (`document_chunks.vec_bin`, ordered by document then chunk) when present, else legacy per-document vectors.
+/// Also precomputes per-row bit popcounts via `AemiSearch.BinaryVectorScorer.rowPopcounts` (2 B/chunk ≈ 1.8 MiB
+/// for 952k chunks) for zero-reindex asymmetric 4×1-bit BBQ/RaBitQ scoring.
 public final class ChunkVectorStore: Sendable {
-    public enum Mode: Sendable { case chunk, legacy }
+    public enum Mode: Sendable {
+        case chunk
+        case legacy
+    }
 
     public let mode: Mode
     public let dimensions: Int
     public let byteWidth: Int
     /// Row-major packed sign bits, `byteWidth` bytes per entry.
     let packed: [UInt8]
+    /// Precomputed popcount of each packed binary row (`count` entries), used by asymmetric 4×1-bit BBQ scoring.
+    let popcounts: [UInt16]
     let documentIDs: [Int64]
     /// Chunk row ids (chunk mode) for the int8 rescoring lookup.
     let chunkIDs: [Int64]
@@ -22,12 +30,13 @@ public final class ChunkVectorStore: Sendable {
         self.dimensions = dimensions
         self.byteWidth = byteWidth
         self.packed = packed
+        self.popcounts = BinaryVectorScorer.rowPopcounts(packedCodes: packed, codeByteWidth: byteWidth)
         self.documentIDs = documentIDs
         self.chunkIDs = chunkIDs
     }
 
     /// Loads the store, or `nil` when the corpus has no usable vectors. Rows are streamed straight into the packed
-    /// buffers, so memory holds the vectors (≈ 59 MiB for the full corpus), never the result set.
+    /// buffers, so memory holds the vectors (≈ 60 MiB for the full corpus), never the result set.
     public static func load(from connection: SQLiteConnection) throws(SQLiteError) -> ChunkVectorStore? {
         let chunkCount = (try? connection.queryOne("SELECT COUNT(*) FROM document_chunks")?.integer(at: 0)) ?? 0
         if chunkCount > 0 { return try loadChunks(from: connection, count: Int(chunkCount)) }

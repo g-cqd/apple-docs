@@ -11,7 +11,7 @@ struct CorpusSearchEngineTests {
         #expect(FTSQueryBuilder.buildLexicalQuery("   ") == "\"\"")
         #expect(
             FTSQueryBuilder.buildLexicalQuery("NavigationStack")
-                == "(\"navigationstack\"* OR \"navigation\" OR \"stack\")"
+                == #"("navigationstack"* OR ("navigation" AND "stack"))"#
         )
         #expect(
             FTSQueryBuilder.buildLexicalQuery("AVAudioSession.RouteSelection")
@@ -59,12 +59,12 @@ struct CorpusSearchEngineTests {
         #expect(relaxed.relaxationTier == "pruned-or")
         #expect(relaxed.results.first?.path == "swiftui/navigationstack")
 
-        // `NavigationStak` FTS-matches NavigationView on the CamelCase sub-word `navigation`; with fewer than 5
-        // hits, the fuzzy tier adds NavigationStack (edit distance 1), ranked below the lexical match (as in Bun).
+        // `NavigationStak` matches nothing lexically (conjunctive CamelCase avoids polluting results with unrelated
+        // `NavigationView` rows), so the fuzzy tier directly promotes `NavigationStack` (edit distance 1) to #1.
         let typo = try CorpusSearch.search(SearchOptions(query: "NavigationStak"), on: store.connection)
-        #expect(typo.results.map(\.path) == ["swiftui/navigationview", "swiftui/navigationstack"])
-        #expect(typo.results.last?.matchQuality == "fuzzy")
-        #expect(typo.results.last?.distance == 1)
+        #expect(typo.results.map(\.path) == ["swiftui/navigationstack"])
+        #expect(typo.results.first?.matchQuality == "fuzzy")
+        #expect(typo.results.first?.distance == 1)
     }
 
     @Test func `detects Bun intents and sorts like JavaScriptCore`() {

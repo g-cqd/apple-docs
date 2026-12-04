@@ -85,11 +85,16 @@ public enum ChunkEmbeddingIndexer {
             full
             ? ""
             : """
-            AND (id NOT IN (SELECT document_id FROM document_chunks)
-                 OR (?2 IS NOT NULL AND julianday(updated_at) > julianday(?2)))
+            AND (d.id NOT IN (SELECT document_id FROM document_chunks)
+                 OR (?2 IS NOT NULL AND julianday(d.updated_at) > julianday(?2)))
             """
         let rows = try store.connection.query(
-            "SELECT id, title, abstract_text, headings FROM documents WHERE id > ?1 \(filter) ORDER BY id LIMIT ?3",
+            """
+            SELECT d.id, d.title, d.abstract_text, d.headings, COALESCE(r.display_name, d.framework), d.role_heading
+            FROM documents d LEFT JOIN roots r ON r.slug = d.framework
+            WHERE d.id > ?1 \(filter)
+            ORDER BY d.id LIMIT ?3
+            """,
             bindings: [.integer(lastID), .optionalText(since), .integer(Int64(max(1, limit)))]
         )
         guard !rows.isEmpty else { return [] }
@@ -103,7 +108,9 @@ public enum ChunkEmbeddingIndexer {
                     title: try row.optionalText(at: 1),
                     abstract: try row.optionalText(at: 2),
                     headings: try row.optionalText(at: 3),
-                    sections: sections[id] ?? []
+                    sections: sections[id] ?? [],
+                    framework: try row.optionalText(at: 4),
+                    roleHeading: try row.optionalText(at: 5)
                 )
             )
         }
