@@ -1,4 +1,5 @@
 import AppleDocsCommands
+import AppleDocsCore
 import AppleDocsSetup
 import ArgumentParser
 import Foundation
@@ -66,7 +67,7 @@ private struct SnapshotVerifySubcommand: ParsableCommand {
 
     func run() throws {
         let sidecarPath = checksumFile ?? "\(archivePath).sha256"
-        let expected = try String(contentsOfFile: sidecarPath, encoding: .utf8)
+        let expected = try BoundedFileReader.readUTF8(atPath: sidecarPath, maxBytes: 16_384)
         try SnapshotVerifier.verifyFile(atPath: archivePath, against: expected)
         print("Verified OK: \(archivePath)")
     }
@@ -91,7 +92,7 @@ private struct SnapshotInstallSubcommand: AsyncParsableCommand {
 
     func run() async throws {
         let sidecarPath = checksumFile ?? "\(archivePath).sha256"
-        let expected = try String(contentsOfFile: sidecarPath, encoding: .utf8)
+        let expected = try BoundedFileReader.readUTF8(atPath: sidecarPath, maxBytes: 16_384)
         let targetDir = destination ?? CorpusPaths.defaultDataDirectory()
         try await SnapshotInstaller.installLocalArchive(
             archivePath: archivePath,

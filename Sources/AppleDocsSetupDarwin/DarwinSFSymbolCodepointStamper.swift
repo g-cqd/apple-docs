@@ -1,3 +1,4 @@
+import AppleDocsCore
 import AppleDocsSetup
 public import AppleDocsStorage
 import Foundation
@@ -130,27 +131,22 @@ public enum DarwinSFSymbolCodepointStamper: Sendable {
             return nil
         }
 
-        private static func resolveSwiftBinary() -> String {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-            proc.arguments = ["-f", "swift"]
-            let pipe = Pipe()
-            proc.standardOutput = pipe
-            proc.standardError = FileHandle.nullDevice
-            if (try? proc.run()) != nil {
-                proc.waitUntilExit()
-                if proc.terminationStatus == 0 {
-                    let path = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !path.isEmpty, FileManager.default.fileExists(atPath: path) { return path }
-                }
+        private static func resolveSwiftBinary() async -> String {
+            if let outcome = try? await ScrubbedSubprocess.run(
+                executable: "/usr/bin/xcrun",
+                arguments: ["-f", "swift"],
+                maxOutputBytes: 4_096,
+                timeout: .seconds(15)
+            ), outcome.exitCode == 0 {
+                let path = outcome.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !path.isEmpty, FileManager.default.fileExists(atPath: path) { return path }
             }
             return "/usr/bin/swift"
         }
 
         private static func readMajorVersion(appPath: String) -> Int? {
             let url = URL(fileURLWithPath: "\(appPath)/Contents/Info.plist")
-            guard let data = try? Data(contentsOf: url),
+            guard let data = try? BoundedFileReader.readData(at: url, maxBytes: 1_048_576),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
                 let ver = plist["CFBundleShortVersionString"] as? String,
                 let first = ver.split(separator: ".").first,
@@ -169,37 +165,32 @@ public enum DarwinSFSymbolCodepointStamper: Sendable {
                     let scriptURL = stage.appendingPathComponent("worker.swift")
                     try Data(workerScript(major: layout.majorVersion).utf8).write(to: scriptURL)
 
-                    let swiftBin = resolveSwiftBinary()
-                    let process = Process()
-                    process.executableURL = URL(fileURLWithPath: swiftBin)
-                    process.arguments = [
-                        "-I", stage.path, "-F", stage.path,
-                        "-framework", "SFSymbolsShared", "-framework", "CoreGlyphsLib",
-                        scriptURL.path, layout.fontPath, layout.metadataDir, namesFile.path, outFile.path
-                    ]
-                    var env: [String: String] = [
-                        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                    let swiftBin = await resolveSwiftBinary()
+                    var extraEnv: [String: String] = [
                         "DYLD_FRAMEWORK_PATH": [layout.glyphsLibFrameworkDir, layout.sharedFrameworkDir]
-                            .joined(separator: ":"),
-                        "HOME": NSHomeDirectory()
+                            .joined(separator: ":")
                     ]
-                    if let sdk = ProcessInfo.processInfo.environment["SDKROOT"] { env["SDKROOT"] = sdk }
-                    if let dev = ProcessInfo.processInfo.environment["DEVELOPER_DIR"] { env["DEVELOPER_DIR"] = dev }
-                    process.environment = env
-                    let stderrPipe = Pipe()
-                    process.standardError = stderrPipe
-                    try process.run()
-                    process.waitUntilExit()
-                    guard process.terminationStatus == 0 else {
-                        let errStr = String(
-                            decoding: stderrPipe.fileHandleForReading.readDataToEndOfFile(),
-                            as: UTF8.self
-                        )
+                    if let sdk = ProcessInfo.processInfo.environment["SDKROOT"] { extraEnv["SDKROOT"] = sdk }
+                    if let dev = ProcessInfo.processInfo.environment["DEVELOPER_DIR"] {
+                        extraEnv["DEVELOPER_DIR"] = dev
+                    }
+                    let outcome = try await ScrubbedSubprocess.run(
+                        executable: swiftBin,
+                        arguments: [
+                            "-I", stage.path, "-F", stage.path,
+                            "-framework", "SFSymbolsShared", "-framework", "CoreGlyphsLib",
+                            scriptURL.path, layout.fontPath, layout.metadataDir, namesFile.path, outFile.path
+                        ],
+                        maxOutputBytes: 1_048_576,
+                        additionalEnv: extraEnv,
+                        timeout: .seconds(120)
+                    )
+                    guard outcome.exitCode == 0 else {
                         throw SetupError.ioFailure(
-                            "swift codepoint worker exited \(process.terminationStatus): \(errStr)"
+                            "swift codepoint worker exited \(outcome.exitCode): \(outcome.stderr)"
                         )
                     }
-                    let raw = try String(contentsOf: outFile, encoding: .utf8)
+                    let raw = try BoundedFileReader.readUTF8(at: outFile, maxBytes: 16 * 1_048_576)
                     var map: [String: UInt32] = [:]
                     map.reserveCapacity(names.count)
                     for line in raw.split(separator: "\n") {

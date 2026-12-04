@@ -17,7 +17,7 @@ struct DocCNormalizationParityTests {
     }
 
     static let fixtures: [Fixture] = {
-        guard let data = try? Data(contentsOf: fixtureURL("manifest.json")),
+        guard let data = try? BoundedFileReader.readData(at: fixtureURL("manifest.json"), maxBytes: 1_048_576),
             let root = try? AemiJSON.parse(Array(data)).root
         else { return [] }
         return (root.array ?? [])
@@ -37,8 +37,20 @@ struct DocCNormalizationParityTests {
 
     @Test(arguments: fixtures)
     func `matches Bun normalization`(_ fixture: Fixture) throws {
-        let input = try Data(contentsOf: Self.fixtureURL("\(fixture.name).input.json"))
-        let golden = try AemiJSON.parse(Array(try Data(contentsOf: Self.fixtureURL("\(fixture.name).bun.json")))).root
+        let input = try BoundedFileReader.readData(
+            at: Self.fixtureURL("\(fixture.name).input.json"),
+            maxBytes: 16 * 1_048_576
+        )
+        let golden =
+            try AemiJSON.parse(
+                Array(
+                    try BoundedFileReader.readData(
+                        at: Self.fixtureURL("\(fixture.name).bun.json"),
+                        maxBytes: 16 * 1_048_576
+                    )
+                )
+            )
+            .root
         let converted = try DocCJSONConverter.convert(
             json: Array(input),
             key: try DocumentKey(fixture.key),

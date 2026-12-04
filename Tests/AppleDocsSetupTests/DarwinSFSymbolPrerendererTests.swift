@@ -1,3 +1,4 @@
+import AppleDocsCore
 import AppleDocsSetupDarwin
 import AppleDocsStorage
 import Foundation
@@ -63,13 +64,13 @@ struct DarwinSFSymbolPrerendererTests {
             #expect(report.rendered == 27)
             #expect(report.failed == 0)
 
-            let regSVG = try String(
-                contentsOf: dir.appendingPathComponent("symbols/public/star.fill.svg"),
-                encoding: .utf8
+            let regSVG = try BoundedFileReader.readUTF8(
+                at: dir.appendingPathComponent("symbols/public/star.fill.svg"),
+                maxBytes: 1_048_576
             )
-            let boldSVG = try String(
-                contentsOf: dir.appendingPathComponent("symbols/public/bold-large/star.fill.svg"),
-                encoding: .utf8
+            let boldSVG = try BoundedFileReader.readUTF8(
+                at: dir.appendingPathComponent("symbols/public/bold-large/star.fill.svg"),
+                maxBytes: 1_048_576
             )
             #expect(regSVG.contains("<path d="))
             #expect(boldSVG.contains("<path d="))

@@ -1,4 +1,5 @@
 import AemiProtobuf
+import AppleDocsCore
 import Foundation
 
 extension Model2VecEmbedder {
@@ -135,12 +136,13 @@ extension Model2VecEmbedder {
 
     static func readBytes(from url: URL) throws(Model2VecError) -> [UInt8] {
         do {
-            return Array(try Data(contentsOf: url))
+            return Array(try BoundedFileReader.readData(at: url, maxBytes: 256 * 1_048_576))
         } catch {
             throw .ioFailure("Unable to read \(url.path): \(error)")
         }
     }
 
+    // @dl:accept -- standard 4-byte little-endian decode independent of AppleDocsKernels
     static func readUInt32LE(_ bytes: [UInt8], at offset: Int) -> UInt32 {
         UInt32(bytes[offset])
             | (UInt32(bytes[offset + 1]) << 8)

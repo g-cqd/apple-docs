@@ -1,3 +1,4 @@
+import AppleDocsCore
 import Foundation
 
 /// Cross-platform SVG-to-PNG rasterizer using scrubbed subprocesses (`rsvg-convert`, `resvg`, or
@@ -34,7 +35,7 @@ public enum SVGRasterizer: Sendable {
                 }
             _ = try await ScrubbedSubprocess.runChecked(executable: tool, arguments: args)
             do {
-                return Array(try Data(contentsOf: outputURL))
+                return Array(try BoundedFileReader.readData(at: outputURL, maxBytes: 16 * 1_048_576))
             } catch {
                 throw .ioFailure("Rasterizer did not produce PNG output: \(error)")
             }

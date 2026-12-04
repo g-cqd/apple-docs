@@ -1,3 +1,4 @@
+import AppleDocsCore
 import AppleDocsWeb
 import Foundation
 import Testing
@@ -5,7 +6,7 @@ import Testing
 @Suite("Static site export")
 struct StaticSiteBuilderTests {
     private func read(_ root: String, _ relative: String) throws -> String {
-        try String(contentsOfFile: "\(root)/\(relative)", encoding: .utf8)
+        try BoundedFileReader.readUTF8(atPath: "\(root)/\(relative)", maxBytes: 4 * 1_048_576)
     }
 
     private func options(limit: Int = 1_000, concurrency: Int = 4, fixture: WebCorpusFixture)
@@ -111,9 +112,9 @@ struct StaticSiteBuilderTests {
         let gzPath = "\(out)/docs/swiftui/view/index.html.gz"
         #expect(FileManager.default.fileExists(atPath: zstPath))
         #expect(FileManager.default.fileExists(atPath: gzPath))
-        let zstBytes = Array(try Data(contentsOf: URL(fileURLWithPath: zstPath)))
+        let zstBytes = Array(try BoundedFileReader.readData(atPath: zstPath, maxBytes: 4 * 1_048_576))
         #expect(zstBytes.prefix(4) == [0x28, 0xB5, 0x2F, 0xFD])  // RFC 8878 zstd magic
-        let gzBytes = Array(try Data(contentsOf: URL(fileURLWithPath: gzPath)))
+        let gzBytes = Array(try BoundedFileReader.readData(atPath: gzPath, maxBytes: 4 * 1_048_576))
         #expect(gzBytes.prefix(2) == [0x1F, 0x8B])  // RFC 1952 gzip magic
     }
 }

@@ -49,22 +49,36 @@ public enum ScrubbedSubprocess: Sendable {
         executable: String,
         arguments: [String],
         toolLabel: String? = nil,
-        maxOutputBytes: Int = 1_048_576
+        maxOutputBytes: Int = 1_048_576,
+        additionalEnv: [String: String] = [:],
+        timeout: Duration? = nil
     ) async throws(SetupError) -> String {
-        let outcome = try await run(executable: executable, arguments: arguments, maxOutputBytes: maxOutputBytes)
+        let outcome = try await ScrubbedSubprocess.run(
+            executable: executable,
+            arguments: arguments,
+            maxOutputBytes: maxOutputBytes,
+            additionalEnv: additionalEnv,
+            timeout: timeout
+        )
         guard outcome.exitCode == 0 else {
             throw .commandFailed(tool: toolLabel ?? executable, exitCode: outcome.exitCode, stderr: outcome.stderr)
         }
         return outcome.stdout
     }
 
-    /// Executes `executable` (by name via `PATH` or absolute path) with scrubbed environment and capped output.
+    /// Executes `executable` (by name via `PATH` or absolute path) with scrubbed environment,
+    /// optional deadline, and capped output.
     public static func run(
         executable: String,
         arguments: [String],
-        maxOutputBytes: Int = 1_048_576
+        maxOutputBytes: Int = 1_048_576,
+        additionalEnv: [String: String] = [:],
+        timeout: Duration? = nil
     ) async throws(SetupError) -> Outcome {
-        let envMap = scrubbedEnvironment()
+        var envMap = scrubbedEnvironment()
+        for (key, value) in additionalEnv {
+            envMap[key] = value
+        }
         var rawEnv: [Environment.Key: String] = [:]
         for (key, value) in envMap {
             if let envKey = Environment.Key(rawValue: key) {
@@ -72,26 +86,69 @@ public enum ScrubbedSubprocess: Sendable {
             }
         }
         let exec: Executable = executable.hasPrefix("/") ? .path(FilePath(executable)) : .name(executable)
+        let customEnv: Environment = .custom(rawEnv)
         do {
-            let result = try await Subprocess.run(
-                exec,
-                arguments: Arguments(arguments),
-                environment: .custom(rawEnv),
-                output: .string(limit: maxOutputBytes),
-                error: .string(limit: maxOutputBytes)
-            )
-            let code: Int32 =
-                switch result.terminationStatus {
-                    case .exited(let status): status
-                    case .signaled(let signal): -signal
+            let outcome: Outcome
+            if let timeout {
+                outcome = try await withThrowingTaskGroup(of: Outcome.self) { group in
+                    group.addTask {
+                        try await Self.executeSubprocess(
+                            exec: exec,
+                            arguments: arguments,
+                            environment: customEnv,
+                            maxOutputBytes: maxOutputBytes
+                        )
+                    }
+                    group.addTask {
+                        try await Task.sleep(for: timeout)
+                        throw SetupError.ioFailure(
+                            "Subprocess '\(executable)' timed out after \(timeout)."
+                        )
+                    }
+                    guard let first = try await group.next() else {
+                        throw SetupError.ioFailure("Subprocess '\(executable)' produced no result.")
+                    }
+                    group.cancelAll()
+                    return first
                 }
-            return Outcome(
-                exitCode: code,
-                stdout: result.standardOutput,
-                stderr: result.standardError
-            )
+            } else {
+                outcome = try await Self.executeSubprocess(
+                    exec: exec,
+                    arguments: arguments,
+                    environment: customEnv,
+                    maxOutputBytes: maxOutputBytes
+                )
+            }
+            return outcome
+        } catch let error as SetupError {
+            throw error
         } catch {
             throw .ioFailure("Subprocess '\(executable)' failed to launch: \(error)")
         }
+    }
+
+    private static func executeSubprocess(
+        exec: Executable,
+        arguments: [String],
+        environment: Environment,
+        maxOutputBytes: Int
+    ) async throws -> Outcome {
+        let result = try await Subprocess.run(
+            exec,
+            arguments: Arguments(arguments),
+            environment: environment,
+            output: .string(limit: maxOutputBytes),
+            error: .string(limit: maxOutputBytes)
+        )
+        let code: Int32 =
+            switch result.terminationStatus {
+                case .exited(let status): status
+                case .signaled(let signal): -signal
+            }
+        return Outcome(
+            exitCode: code,
+            stdout: result.standardOutput,
+            stderr: result.standardError
+        )
     }
 }
