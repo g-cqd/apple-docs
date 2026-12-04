@@ -2,34 +2,73 @@ import AppleDocsSetup
 public import AppleDocsStorage
 import Foundation
 
-/// Synchronizes the native macOS `CoreGlyphs.bundle` SF Symbols catalog (`name_availability.plist`,
-/// `symbol_categories.plist`, `symbol_search.plist`, `name_aliases.strings`, `symbol_order.plist`)
-/// directly into a Swift v1 ``CorpusStore`` (`sf_symbols` + `sf_symbols_fts`).
+/// Synchronizes the native macOS `CoreGlyphs.bundle` (public) and `CoreGlyphsPrivate.bundle` (private)
+/// SF Symbols catalogs (`name_availability.plist`, `symbol_categories.plist`, `symbol_search.plist`,
+/// `name_aliases.strings`, `symbol_order.plist`) directly into a Swift v1 ``CorpusStore``
+/// (`sf_symbols` + `sf_symbols_fts`).
 ///
 /// Compiles cleanly on Linux and fails with ``SetupError/unsupportedOnPlatform(feature:)`` when invoked
 /// on non-macOS hosts.
 public enum DarwinCoreGlyphsSync: Sendable {
-    /// Summary of SF Symbols imported from `CoreGlyphs.bundle`.
+    /// Summary of SF Symbols imported from one CoreGlyphs bundle.
     public struct SyncReport: Hashable, Sendable {
         public let bundlePath: String
+        public let scope: String
         public let symbolsSynced: Int
     }
 
-    /// Reads CoreGlyphs metadata plists from `bundlePath` (or auto-discovered system CoreGlyphs)
-    /// and atomically upserts them into `store` under `scope` (`public` by default).
+    /// Combined summary across both public and private CoreGlyphs bundles.
+    public struct FullSyncReport: Hashable, Sendable {
+        public let reports: [SyncReport]
+        public var totalSynced: Int { reports.reduce(0) { $0 + $1.symbolsSynced } }
+    }
+
+    /// Catalog meta-keys present in Apple plists that are not renderable symbols (Bun parity).
+    private static let catalogMetaNames: Set<String> = ["symbols", "year_to_release"]
+
+    /// Reads CoreGlyphs metadata plists from `bundlePath` (or auto-discovered system CoreGlyphs for `scope`)
+    /// and atomically upserts them into `store` under `scope` (`public` or `private`).
     public static func sync(
         into store: CorpusStore,
         bundlePath: String? = nil,
         scope: String = "public"
     ) throws -> SyncReport {
         #if os(macOS)
-            let resolvedBundle = try bundlePath ?? DarwinAssetLocator.requireCoreGlyphsBundle()
-            let catalog = try loadCatalog(fromBundle: resolvedBundle)
             let validScope = (scope == "private") ? "private" : "public"
+            let resolvedBundle =
+                try bundlePath
+                ?? (validScope == "private"
+                    ? DarwinAssetLocator.requireCoreGlyphsPrivateBundle()
+                    : DarwinAssetLocator.requireCoreGlyphsBundle())
+            let catalog = try loadCatalog(fromBundle: resolvedBundle)
             try writeCatalog(catalog, scope: validScope, into: store)
-            return SyncReport(bundlePath: resolvedBundle, symbolsSynced: catalog.sortedNames.count)
+            return SyncReport(
+                bundlePath: resolvedBundle,
+                scope: validScope,
+                symbolsSynced: catalog.sortedNames.count
+            )
         #else
             _ = (store, bundlePath, scope)
+            throw SetupError.unsupportedOnPlatform(feature: "CoreGlyphs SF Symbols catalog sync")
+        #endif
+    }
+
+    /// Synchronizes both `CoreGlyphs.bundle` (public) and, when present on the host, `CoreGlyphsPrivate.bundle`
+    /// (private) into `store`.
+    public static func syncAll(
+        into store: CorpusStore,
+        publicBundlePath: String? = nil,
+        privateBundlePath: String? = nil
+    ) throws -> FullSyncReport {
+        #if os(macOS)
+            var reports: [SyncReport] = []
+            reports.append(try sync(into: store, bundlePath: publicBundlePath, scope: "public"))
+            if let resolvedPrivate = privateBundlePath ?? DarwinAssetLocator.discover().coreGlyphsPrivateBundlePath {
+                reports.append(try sync(into: store, bundlePath: resolvedPrivate, scope: "private"))
+            }
+            return FullSyncReport(reports: reports)
+        #else
+            _ = (store, publicBundlePath, privateBundlePath)
             throw SetupError.unsupportedOnPlatform(feature: "CoreGlyphs SF Symbols catalog sync")
         #endif
     }
@@ -42,19 +81,21 @@ public enum DarwinCoreGlyphsSync: Sendable {
             let keywords: [String: [String]]
             let aliases: [String: [String]]
             let orderByName: [String: Int]
+            let bundleVersion: String?
         }
 
         private static func loadCatalog(fromBundle bundlePath: String) throws -> CatalogData {
-            let resourcesURL = URL(fileURLWithPath: bundlePath, isDirectory: true)
-                .appendingPathComponent("Contents/Resources", isDirectory: true)
+            let bundleURL = URL(fileURLWithPath: bundlePath, isDirectory: true)
+            let resourcesURL = bundleURL.appendingPathComponent("Contents/Resources", isDirectory: true)
+            let infoPlist = readPlistDictionary(at: bundleURL.appendingPathComponent("Contents/Info.plist"))
+            let bundleVersion =
+                (infoPlist["CFBundleShortVersionString"] as? String)
+                ?? (infoPlist["CFBundleVersion"] as? String)
+
             let availabilityRoot = readPlistDictionary(
                 at: resourcesURL.appendingPathComponent("name_availability.plist")
             )
             let symbolsAvailability = availabilityRoot["symbols"] as? [String: String] ?? [:]
-            guard !symbolsAvailability.isEmpty else {
-                throw SetupError.ioFailure("No symbols found in \(resourcesURL.path)/name_availability.plist")
-            }
-
             let categories =
                 readPlistDictionary(at: resourcesURL.appendingPathComponent("symbol_categories.plist"))
                 as? [String: [String]] ?? [:]
@@ -68,6 +109,15 @@ public enum DarwinCoreGlyphsSync: Sendable {
                 readPlistDictionary(at: resourcesURL.appendingPathComponent("name_aliases.strings"))
                 as? [String: String] ?? [:]
 
+            var names = Set(orderList)
+            names.formUnion(symbolsAvailability.keys)
+            names.formUnion(categories.keys)
+            names.formUnion(keywords.keys)
+            names.subtract(catalogMetaNames)
+            guard !names.isEmpty else {
+                throw SetupError.ioFailure("No symbols found in \(resourcesURL.path)")
+            }
+
             var orderByName: [String: Int] = [:]
             orderByName.reserveCapacity(orderList.count)
             for (idx, name) in orderList.enumerated() { orderByName[name] = idx }
@@ -76,13 +126,19 @@ public enum DarwinCoreGlyphsSync: Sendable {
             for (alias, canonical) in aliasesRaw {
                 aliasesByCanonical[canonical, default: []].append(alias)
             }
+            let sortedNames = names.sorted { lhs, rhs in
+                let lo = orderByName[lhs] ?? Int.max
+                let ro = orderByName[rhs] ?? Int.max
+                return lo != ro ? lo < ro : lhs < rhs
+            }
             return CatalogData(
-                sortedNames: symbolsAvailability.keys.sorted(),
+                sortedNames: sortedNames,
                 availability: symbolsAvailability,
                 categories: categories,
                 keywords: keywords,
                 aliases: aliasesByCanonical,
-                orderByName: orderByName
+                orderByName: orderByName,
+                bundleVersion: bundleVersion
             )
         }
 
@@ -98,14 +154,15 @@ public enum DarwinCoreGlyphsSync: Sendable {
                         """
                         INSERT INTO sf_symbols (
                             name, scope, categories_json, keywords_json, aliases_json,
-                            availability_json, order_index, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                            availability_json, order_index, bundle_version, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
                         ON CONFLICT(scope, name) DO UPDATE SET
                             categories_json = excluded.categories_json,
                             keywords_json = excluded.keywords_json,
                             aliases_json = excluded.aliases_json,
                             availability_json = excluded.availability_json,
                             order_index = excluded.order_index,
+                            bundle_version = COALESCE(excluded.bundle_version, sf_symbols.bundle_version),
                             updated_at = datetime('now')
                         """,
                         bindings: [
@@ -115,10 +172,10 @@ public enum DarwinCoreGlyphsSync: Sendable {
                             .text(encodeJSON(keywords, fallback: "[]")),
                             .text(encodeJSON(aliases, fallback: "[]")),
                             .text(encodeJSON(avail, fallback: "{}")),
-                            catalog.orderByName[name].map { .integer(Int64($0)) } ?? .null
+                            catalog.orderByName[name].map { .integer(Int64($0)) } ?? .null,
+                            .optionalText(catalog.bundleVersion)
                         ]
                     )
-                    // The FTS row shares the symbol's rowid: searches join `sf_symbols_fts` back by rowid.
                     try store.connection.execute(
                         "DELETE FROM sf_symbols_fts WHERE rowid = (SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?)",
                         bindings: [.text(scope), .text(name)]
@@ -145,9 +202,7 @@ public enum DarwinCoreGlyphsSync: Sendable {
             guard let data = try? Data(contentsOf: url),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
                 let dict = plist as? [String: Any]
-            else {
-                return [:]
-            }
+            else { return [:] }
             return dict
         }
 
@@ -155,9 +210,7 @@ public enum DarwinCoreGlyphsSync: Sendable {
             guard let data = try? Data(contentsOf: url),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
                 let array = plist as? [Any]
-            else {
-                return []
-            }
+            else { return [] }
             return array
         }
 
