@@ -101,6 +101,7 @@ enum WebDocCRenderer {
                     "<section id=\"\(WebHTMLRenderer.slugify(label))\"><h2>\(WebHTMLRenderer.escapeHTML(label))</h2>\(body)</section>"
             default:
                 return nil
+        // @dl:disable -- DocC properties, REST, response, and possible-value HTML tables
         }
     }
 
@@ -114,17 +115,37 @@ enum WebDocCRenderer {
     }
 
     private static func renderProperties(_ items: [JSON], heading: String) -> String {
+        renderNamedFieldTable(items, heading: heading, tableClass: "properties-table", showOptionalBadge: false)
+    }
+
+    private static func renderRestParameters(_ items: [JSON], heading: String) -> String {
+        renderNamedFieldTable(items, heading: heading, tableClass: "params-table", showOptionalBadge: true)
+    }
+
+    private static func renderNamedFieldTable(
+        _ items: [JSON],
+        heading: String,
+        tableClass: String,
+        showOptionalBadge: Bool
+    ) -> String {
         let rows = items.map { item -> String in
             let name = WebHTMLRenderer.escapeHTML(item["name"].string ?? "")
-            let req = item["required"].bool == true ? " <span class=\"badge badge-required\">Required</span>" : ""
+            let badge: String
+            if item["required"].bool == true {
+                badge = " <span class=\"badge badge-required\">Required</span>"
+            } else if showOptionalBadge {
+                badge = " <span class=\"badge badge-optional\">Optional</span>"
+            } else {
+                badge = ""
+            }
             let typeHTML = renderTypeTokens(item["type"].array ?? [])
             let desc = renderBlocks(item["content"].array ?? [], depth: 0)
-            return "<tr><td><code>\(name)</code>\(req)</td><td>\(typeHTML)</td><td>\(desc)</td></tr>"
+            return "<tr><td><code>\(name)</code>\(badge)</td><td>\(typeHTML)</td><td>\(desc)</td></tr>"
         }
         let id = WebHTMLRenderer.slugify(heading)
         return
             "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<table class=\"properties-table\"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>"
+            + "<table class=\"\(tableClass)\"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>"
             + "<tbody>\(rows.joined())</tbody></table></section>"
     }
 
@@ -143,24 +164,6 @@ enum WebDocCRenderer {
         return
             "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
             + "<pre class=\"rest-endpoint\"><code>\(spans.joined())</code></pre></section>"
-    }
-
-    private static func renderRestParameters(_ items: [JSON], heading: String) -> String {
-        let rows = items.map { item -> String in
-            let name = WebHTMLRenderer.escapeHTML(item["name"].string ?? "")
-            let badge =
-                item["required"].bool == true
-                ? "<span class=\"badge badge-required\">Required</span>"
-                : "<span class=\"badge badge-optional\">Optional</span>"
-            let typeHTML = renderTypeTokens(item["type"].array ?? [])
-            let desc = renderBlocks(item["content"].array ?? [], depth: 0)
-            return "<tr><td><code>\(name)</code> \(badge)</td><td>\(typeHTML)</td><td>\(desc)</td></tr>"
-        }
-        let id = WebHTMLRenderer.slugify(heading)
-        return
-            "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<table class=\"params-table\"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>"
-            + "<tbody>\(rows.joined())</tbody></table></section>"
     }
 
     private static func renderRestResponses(_ items: [JSON], heading: String) -> String {
@@ -212,6 +215,7 @@ enum WebDocCRenderer {
             return escaped
         }
         .joined()
+        // @dl:enable
     }
 
     private static func skipDuplicateHeading(_ nodes: [JSON], heading: String) -> [JSON] {

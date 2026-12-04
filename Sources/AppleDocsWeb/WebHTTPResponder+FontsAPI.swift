@@ -72,14 +72,7 @@ extension WebHTTPResponder {
             let conn = try SQLiteConnection(path: dbPath, options: .readOnly)
             defer { conn.close() }
             let svg = try await AssetRenderService.renderFontTextSVG(fontID: fontID, text: text, size: size, on: conn)
-            return response(
-                Array(svg.utf8),
-                contentType: "image/svg+xml; charset=utf-8",
-                extraHeaders: [
-                    (.contentSecurityPolicy, Self.svgContentSecurityPolicy),
-                    (.cacheControl, "public, max-age=86400")
-                ]
-            )
+            return svgResponse(svg)
         } catch {
             return .status(.notFound)
         }

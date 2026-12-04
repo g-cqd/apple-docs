@@ -3,7 +3,7 @@ name: Workflow Hygiene
 # Static security and syntax linting of all GitHub Actions workflows (zizmor + actionlint).
 on:
   push:
-    branches: [main, swift]
+    branches: [main]
     paths:
       - ".github/workflows/**"
       - ".github/actions/**"
@@ -30,7 +30,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Quality · actionlint
-        uses: rhysd/actionlint@914e7df21a07efbf03b6821592836a35224b609b # v1.7.7
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" -o /tmp/actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color
       - name: Quality · zizmor
         run: |
           pipx install zizmor==1.16.3

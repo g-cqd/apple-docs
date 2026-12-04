@@ -290,7 +290,8 @@ let package = Package(
             name: "AppleDocsWebTests",
             dependencies: [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsStorage", "AppleDocsWeb",
-                .product(name: "AemiHTTP", package: "AemiHTTP")
+                .product(name: "AemiHTTP", package: "AemiHTTP"),
+                .product(name: "AemiJSONCore", package: "AemiJSON")
             ],
             path: "Tests/AppleDocsWebTests",
             swiftSettings: strictSettings

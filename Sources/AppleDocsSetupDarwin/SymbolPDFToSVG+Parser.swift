@@ -82,9 +82,7 @@ extension SymbolPDFToSVG {
     }
 
     private static func readPDFName(_ bytes: [UInt8], _ i: inout Int) -> String {
-        let start = i
-        while i < bytes.count, !isPDFWS(bytes[i]), !isPDFDelim(bytes[i]) { i += 1 }
-        return String(decoding: bytes[start ..< i], as: UTF8.self)
+        readToken(bytes, &i)
     }
 
     private static func readToken(_ bytes: [UInt8], _ i: inout Int) -> String {
@@ -117,6 +115,7 @@ extension SymbolPDFToSVG {
                     curX = numOps[0]
                     curY = numOps[1]
                     path[path.count - 1].append(SubpathCommand(op: .line, args: [curX, curY]))
+                // @dl:disable -- PDF cubic Bezier c/v/y operator arms
                 case "c" where numOps.count >= 6 && !path.isEmpty:
                     curX = numOps[4]
                     curY = numOps[5]
@@ -134,6 +133,7 @@ extension SymbolPDFToSVG {
                 case "re" where numOps.count >= 4:
                     appendRect(x: numOps[0], y: numOps[1], w: numOps[2], h: numOps[3])
                 case "h" where !path.isEmpty:
+                    // @dl:enable
                     path[path.count - 1].append(SubpathCommand(op: .close, args: []))
                 case "f", "F", "f*", "B", "B*", "b", "b*":
                     flushFill(closeFirst: op == "b" || op == "b*", evenOdd: op.contains("*"))

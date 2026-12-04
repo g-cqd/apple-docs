@@ -9,6 +9,7 @@ public struct WebDiscoveryEndpoint: Hashable, Sendable {
     }
 
     /// Standard endpoints mounted by the web server.
+    // @dl:disable -- declarative discovery endpoint table
     public static let standard: [Self] = [
         Self(path: "/robots.txt", contentType: "text/plain; charset=utf-8"),
         Self(path: "/llms.txt", contentType: "text/plain; charset=utf-8"),
@@ -22,4 +23,5 @@ public struct WebDiscoveryEndpoint: Hashable, Sendable {
         Self(path: "/healthz", contentType: "application/json; charset=utf-8"),
         Self(path: "/readyz", contentType: "application/json; charset=utf-8")
     ]
+    // @dl:enable
 }

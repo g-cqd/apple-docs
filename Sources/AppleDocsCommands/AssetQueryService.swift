@@ -86,6 +86,7 @@ public enum AssetQueryService: Sendable {
         for row in fileRows {
             let familyID = try row.text(at: 0)
             // @dl:accept -- column-to-argument mapping of the font-file row (field list)
+            // @dl:disable -- SQL row mapping for font files
             let file = PublicAppleFontFamily.FontFile(
                 id: try row.text(at: 1),
                 fileName: try row.text(at: 2),
@@ -96,6 +97,7 @@ public enum AssetQueryService: Sendable {
                 format: try row.optionalText(at: 7),
                 isVariable: try row.bool(at: 8)
             )
+            // @dl:enable
             filesByFamily[familyID, default: []].append(file)
         }
         // @dl:disable -- column-to-argument mapping of the font-family row (field list)

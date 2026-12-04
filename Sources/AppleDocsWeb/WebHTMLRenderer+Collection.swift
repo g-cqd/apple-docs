@@ -17,6 +17,7 @@ extension WebHTMLRenderer {
         let tocItems = showList ? loaded.groups.prefix(60).map { ($0.id, $0.label) } : []
         let sidebarBlocks = buildCollectionSidebar(root: root, tocItems: tocItems)
         let sidebarHTML = sidebarBlocks.isEmpty ? "" : "<aside class=\"doc-sidebar\">\n\(sidebarBlocks)\n</aside>"
+        // @dl:disable -- collection page HTML shell call
         let crumbs: [(label: String, href: String?)] = [("Home", "/"), (root.displayName, nil)]
         let canonical = baseURL.map { "\($0)\(WebDocPath.href(root.slug))" }
         let body = [
@@ -38,6 +39,7 @@ extension WebHTMLRenderer {
             scripts: ["listing.js"],
             body: body
         )
+        // @dl:enable
     }
 
     private static func buildCollectionParts(

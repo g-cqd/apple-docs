@@ -7,6 +7,7 @@ import OrderedCollections
 /// A2A Agent Card, ARD AI Catalog, and Agent Skills Discovery RFC v0.2.0 manifests for ``WebAgentReadiness``.
 extension WebAgentReadiness {
     /// Agent Skills served at `/.well-known/agent-skills/<name>/SKILL.md` and indexed by `index.json`.
+    // @dl:disable -- declarative Agent Skills, ARD ai-catalog, and A2A JSON manifests
     public static func skills(baseURL: String) -> [SkillDescriptor] {
         let base = normalizedBase(baseURL)
         return [
@@ -213,4 +214,5 @@ extension WebAgentReadiness {
         ])
         return JavaScriptJSON.stringify(card)
     }
+    // @dl:enable
 }

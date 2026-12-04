@@ -101,6 +101,7 @@ enum WebScopeGrouping {
             bindings = [.text(root.slug), .text("\(root.slug)/"), .text("\(root.slug)0")]
         }
         let rows = try connection.query(sql, bindings: bindings)
+        // @dl:disable -- SQL row mapping for collection documents
         return try rows.map { row in
             RawDoc(
                 key: try row.text(at: 0),
@@ -113,8 +114,8 @@ enum WebScopeGrouping {
                 sourceMetadata: try row.optionalText(at: 7)
             )
         }
+        // @dl:enable
     }
-
     private static func group(
         root: CorpusRootRecord,
         rows: [RawDoc],

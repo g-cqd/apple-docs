@@ -154,41 +154,21 @@ extension WebMarkdownHTMLEmitter {
     }
 
     private func renderEscapedWithPlaceholders(_ raw: String) -> String {
-        let escaped = WebHTMLRenderer.escapeHTML(raw)
-        guard escaped.contains("&lt;#") else { return escaped }
-        var result = ""
-        var rest = Substring(escaped)
-        while let open = rest.range(of: "&lt;#") {
-            result += rest[..<open.lowerBound]
-            let after = rest[open.upperBound...]
-            guard let close = after.range(of: "#&gt;") else {
-                result += rest[open.lowerBound...]
-                return result
-            }
-            result += "<span class=\"placeholder\">\(after[..<close.lowerBound])</span>"
-            rest = after[close.upperBound...]
+        WebMarkdownBlockRenderer.replaceDelimited(
+            in: WebHTMLRenderer.escapeHTML(raw),
+            open: "&lt;#",
+            close: "#&gt;"
+        ) { inner in
+            "<span class=\"placeholder\">\(inner)</span>"
         }
-        result += rest
-        return result
     }
 
     private func replaceCodePlaceholders(_ code: String, into placeholders: inout [String]) -> String {
-        guard code.contains("<#") else { return code }
-        var result = ""
-        var rest = Substring(code)
-        while let open = rest.range(of: "<#") {
-            result += rest[..<open.lowerBound]
-            let after = rest[open.upperBound...]
-            guard let close = after.range(of: "#>"), !after[..<close.lowerBound].contains("\n") else {
-                result += rest[open.lowerBound...]
-                return result
-            }
+        WebMarkdownBlockRenderer.replaceDelimited(in: code, open: "<#", close: "#>") { inner in
+            guard !inner.contains("\n") else { return nil }
             let idx = placeholders.count
-            placeholders.append(String(after[..<close.lowerBound]))
-            result += "DoccPh\(idx)DoccPh"
-            rest = after[close.upperBound...]
+            placeholders.append(String(inner))
+            return "DoccPh\(idx)DoccPh"
         }
-        result += rest
-        return result
     }
 }

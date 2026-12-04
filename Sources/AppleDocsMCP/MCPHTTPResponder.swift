@@ -25,6 +25,7 @@ public struct MCPHTTPResponder: HTTPResponder, Sendable {
     ) {
         let reader = dispatcher.reader
         let health: AemiMCPHTTP.MCPHTTPResponder.ProbeHandler = {
+            // @dl:disable -- MCP readiness probe JSON handler
             let body = #"{"status":"ok","service":"apple-docs-mcp","version":"\#(AppleDocsVersion.current)"}"#
             return .json(Array(body.utf8), status: .ok)
         }
@@ -43,6 +44,7 @@ public struct MCPHTTPResponder: HTTPResponder, Sendable {
             }
         }
         responder = AemiMCPHTTP.MCPHTTPResponder(
+            // @dl:enable
             server: dispatcher.protocolHandler,
             readinessPath: "/readyz",
             allowedOrigins: allowedOrigins,

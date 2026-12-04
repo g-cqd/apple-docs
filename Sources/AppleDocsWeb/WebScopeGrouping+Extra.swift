@@ -29,6 +29,7 @@ extension WebScopeGrouping {
                 rest.append(d)
             }
         }
+        // @dl:disable -- collection-specific grouping rules
         var out = buckets.keys.sorted()
             .map { major -> Group in
                 let sorted = (buckets[major] ?? []).sorted { compareDotted($0.key, $1.key) }
@@ -224,7 +225,6 @@ extension WebScopeGrouping {
         let pb = (b.split(separator: "/").last ?? "").split(separator: ".").compactMap { Int($0) }
         return compareParts(pa, pb) < 0
     }
-
     private static func compareParts(_ a: [Int], _ b: [Int]) -> Int {
         for i in 0 ..< max(a.count, b.count) {
             let d = (i < a.count ? a[i] : 0) - (i < b.count ? b[i] : 0)
@@ -232,7 +232,7 @@ extension WebScopeGrouping {
         }
         return 0
     }
-
+    // @dl:enable
     private static func firstVersion(in title: String) -> (prefix: String, parts: [Int])? {
         guard let idx = title.firstIndex(where: \.isNumber) else { return nil }
         let tail = title[idx...].prefix { $0.isNumber || $0 == "." || $0 == "_" }
@@ -240,7 +240,6 @@ extension WebScopeGrouping {
         guard !parts.isEmpty else { return nil }
         return (String(title[..<idx]).trimmingCharacters(in: .whitespaces), parts)
     }
-
     private static func tnNumber(_ title: String) -> Int {
         guard let range = title.range(of: "TN", options: .caseInsensitive) else { return -1 }
         let digits = title[range.upperBound...].prefix(while: \.isNumber)

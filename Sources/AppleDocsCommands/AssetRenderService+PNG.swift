@@ -2,6 +2,7 @@ public import AppleDocsSetup
 
 extension AssetRenderService {
     /// Renders an SF Symbol to a square PNG (`rsvg-convert` / `resvg` via ``SVGRasterizer``) at `size` pixels.
+    // @dl:accept -- public PNG convenience mirrors renderSFSymbolSVG parameter list
     public static func renderSFSymbolPNG(
         name: String,
         scope: String = "public",
