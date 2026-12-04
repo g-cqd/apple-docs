@@ -5,6 +5,7 @@ import AppleDocsCommands
 import AppleDocsCore
 import AppleDocsOutput
 import AppleDocsSearch
+import AppleDocsSetup
 import AppleDocsStorage
 import OrderedCollections
 
@@ -49,6 +50,7 @@ extension MCPServerDispatcher {
             case let error as ToolPayloadError: error.message
             case let error as MCPPaginationError: error.message
             case let error as JSONRPCError: error.message
+            case let error as SetupError: error.description
             default: "Tool execution failed."
         }
     }
@@ -84,7 +86,7 @@ extension MCPServerDispatcher {
                     try await reader.withConnection { try ToolPayloads.appleFonts(on: $0) }
                 )
             case "render_sf_symbol": return try Self.parsed(try await invokeRenderSFSymbol(arguments))
-            case "render_font_text": return try Self.parsed(try await invokeRenderFontText(arguments))
+            case "render_font_text": return try await invokeRenderFontText(arguments)
             default:
                 throw JSONRPCError(code: JSONRPCError.methodNotFound, message: "Unknown tool: \(name)")
         }

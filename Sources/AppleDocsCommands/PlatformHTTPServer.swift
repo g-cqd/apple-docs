@@ -1,42 +1,67 @@
 public import AemiHTTP
 
-/// Shared cross-platform `g-cqd/HTTP` server bootstrapper using `TransportBackbone.recommended`
+/// Shared cross-platform `g-cqd/AemiHTTP` server bootstrapper using `TransportBackbone.recommended`
 /// (`posixKqueue` on Darwin, `posixEpoll` on Linux) behind one serving chain, outermost first:
-/// request ID → per-peer rate limit (fail-closed bounded LRU) → RED metrics → optional `/metrics` →
-/// security headers → `Date` → conditional requests (`ETag`/`304`) → content coding (br/gzip).
+/// request ID → per-client rate limit (peer or trusted edge header) → optional bulkhead load shedding →
+/// RED metrics → optional `/metrics` → optional RFC 9111 cache → security/discovery headers → `Date` →
+/// conditional requests (`ETag`/`304`) → content coding (br/zstd/gzip).
 public enum PlatformHTTPServer: Sendable {
+    /// Default `Permissions-Policy` header aligned across MCP and Web servers (Bun parity).
+    public static let defaultPermissionsPolicy =
+        "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+
     /// Serving-chain settings.
     public struct Options: Sendable {
         public var rateLimitPerMinute: Int
+        /// Trust `CF-Connecting-IP` from loopback reverse proxies for per-client rate limiting.
+        public var trustCloudflareIP: Bool
         public var contentSecurityPolicy: String?
+        public var permissionsPolicy: String?
+        /// Additional pre-validated static response headers (e.g. `Content-Signal`, `Link`).
+        public var extraHeaders: [HTTPField]
         /// Serve the Prometheus exposition at `/metrics`.
         public var exposeMetrics: Bool
         /// Responses smaller than this many bytes are sent uncompressed.
         public var compressionMinimumSize: Int
         /// Optional in-memory RFC 9111 response cache cap in bytes (0 disables caching).
         public var responseCacheBytes: Int
+        /// Optional in-flight bulkhead concurrency cap (0 disables load shedding).
+        public var maxInflight: Int
+        /// Bounded waiting queue depth for the bulkhead when `maxInflight > 0`.
+        public var maxQueue: Int
 
         public init(
             rateLimitPerMinute: Int = 300,
+            trustCloudflareIP: Bool = false,
             contentSecurityPolicy: String? = "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+            permissionsPolicy: String? = PlatformHTTPServer.defaultPermissionsPolicy,
+            extraHeaders: [HTTPField] = [],
             exposeMetrics: Bool = false,
             compressionMinimumSize: Int = 1_024,
-            responseCacheBytes: Int = 0
+            responseCacheBytes: Int = 0,
+            maxInflight: Int = 0,
+            maxQueue: Int = 0
         ) {
             self.rateLimitPerMinute = rateLimitPerMinute
+            self.trustCloudflareIP = trustCloudflareIP
             self.contentSecurityPolicy = contentSecurityPolicy
+            self.permissionsPolicy = permissionsPolicy
+            self.extraHeaders = extraHeaders
             self.exposeMetrics = exposeMetrics
             self.compressionMinimumSize = compressionMinimumSize
             self.responseCacheBytes = responseCacheBytes
+            self.maxInflight = maxInflight
+            self.maxQueue = maxQueue
         }
     }
 
     /// Route prefixes used as bounded metrics labels for both the web and MCP servers.
     // @dl:disable -- declarative route list
     public static let metricRoutes = [
-        "/", "/doc", "/search", "/symbols", "/fonts", "/assets", "/sitemap.xml", "/sitemaps", "/api/search",
-        "/api/doc", "/api/frameworks", "/api/symbols", "/api/fonts", "/mcp", "/healthz", "/readyz", "/metrics",
-        "/.well-known"
+        "/", "/doc", "/docs", "/search", "/symbols", "/fonts", "/assets", "/worker", "/data",
+        "/sitemap.xml", "/sitemaps", "/opensearch.xml", "/llms.txt", "/robots.txt",
+        "/api/search", "/api/filters", "/api/doc", "/api/frameworks", "/api/symbols", "/api/fonts",
+        "/mcp", "/healthz", "/readyz", "/metrics", "/.well-known"
     ]
     // @dl:enable
 
@@ -56,7 +81,9 @@ public enum PlatformHTTPServer: Sendable {
             referrerPolicy: "no-referrer",
             contentSecurityPolicy: options.contentSecurityPolicy,
             crossOriginOpenerPolicy: "same-origin",
-            crossOriginResourcePolicy: "same-origin"
+            crossOriginResourcePolicy: "same-origin",
+            permissionsPolicy: options.permissionsPolicy,
+            extraHeaders: options.extraHeaders
         )
         let inner =
             responder
@@ -81,16 +108,40 @@ public enum PlatformHTTPServer: Sendable {
                 inner
                 .layered(with: MetricsEndpointMiddleware(registry: metrics))
                 .layered(with: MetricsMiddleware(metrics))
-            return wrapEdge(metered, options: options)
+            return wrapBulkheadAndEdge(metered, options: options)
         }
-        return wrapEdge(inner.layered(with: MetricsMiddleware(metrics)), options: options)
+        return wrapBulkheadAndEdge(inner.layered(with: MetricsMiddleware(metrics)), options: options)
+    }
+
+    private static func wrapBulkheadAndEdge<R: HTTPResponder>(
+        _ inner: R,
+        options: Options
+    ) -> any HTTPResponder {
+        if options.maxInflight > 0 {
+            let bulkhead = LoadSheddingMiddleware(
+                maxInflight: options.maxInflight,
+                maxQueue: options.maxQueue,
+                targetSojourn: .seconds(5),
+                interval: .seconds(10),
+                retryAfterSeconds: 1
+            )
+            return wrapEdge(inner.layered(with: bulkhead), options: options)
+        }
+        return wrapEdge(inner, options: options)
     }
 
     private static func wrapEdge<R: HTTPResponder>(_ inner: R, options: Options) -> any HTTPResponder {
         if options.rateLimitPerMinute > 0 {
+            let identity: RateLimitIdentity =
+                if options.trustCloudflareIP {
+                    .trustedHeader(.cfConnectingIP, trusting: .loopback)
+                } else {
+                    .peerAddress()
+                }
             let limiter = RateLimitMiddleware(
                 limit: options.rateLimitPerMinute,
                 per: .seconds(60),
+                identity: identity,
                 maxTrackedClients: 16_384
             )
             return

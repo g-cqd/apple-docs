@@ -9,8 +9,8 @@ import OrderedCollections
 
 extension MCPServerDispatcher {
     /// The static MCP URI templates (`apple-docs://doc/{+key}`, `apple-docs://framework/{slug}`,
-    /// `apple-docs://sf-symbol/{scope}/{name}.{format}`).
-    // @dl:disable -- the three URI templates the server advertises, each its own literal
+    /// `apple-docs://sf-symbol/{scope}/{name}.{format}`, `apple-docs://font/{id}`).
+    // @dl:disable -- the four URI templates the server advertises, each its own literal
     static let resourceTemplates = [
         MCPResourceTemplate(
             uriTemplate: "apple-docs://doc/{+key}",
@@ -27,7 +27,14 @@ extension MCPServerDispatcher {
         MCPResourceTemplate(
             uriTemplate: "apple-docs://sf-symbol/{scope}/{name}.{format}",
             name: "sf-symbol",
-            description: "Read or render an SF Symbol asset (format svg or png; optional ?size=&color=&background=).",
+            description:
+                "Read or render an SF Symbol asset (format svg or png; optional ?size=&weight=&scale=&color=&background=).",
+            mimeType: "application/octet-stream"
+        ),
+        MCPResourceTemplate(
+            uriTemplate: "apple-docs://font/{id}",
+            name: "font",
+            description: "Read an indexed Apple font file.",
             mimeType: "application/octet-stream"
         )
     ]
@@ -64,6 +71,12 @@ extension MCPServerDispatcher {
                 return try await readSymbolResource(
                     uri: uri,
                     tail: String(uri.dropFirst("apple-docs://sf-symbol/".count))
+                )
+            }
+            if uri.hasPrefix("apple-docs://font/") {
+                return try await readFontResource(
+                    uri: uri,
+                    rawID: String(uri.dropFirst("apple-docs://font/".count))
                 )
             }
         } catch let rpcError as JSONRPCError {
@@ -119,6 +132,8 @@ extension MCPServerDispatcher {
         }
         let scope = String(parts[0])
         let size = query["size"].flatMap(Int.init) ?? 128
+        let weight = AssetRenderService.normalizeWeight(query["weight"])
+        let scale = AssetRenderService.normalizeScale(query["scale"])
         let color = query["color"] ?? query["fg"] ?? "#000000"
         let background = query["background"] ?? query["bg"] ?? "transparent"
         let resourcesDir = reader.resourcesDirectory
@@ -128,6 +143,8 @@ extension MCPServerDispatcher {
                     name: name,
                     scope: scope,
                     size: size,
+                    weight: weight,
+                    scale: scale,
                     color: color,
                     background: background,
                     resourcesDirectory: resourcesDir
@@ -140,11 +157,24 @@ extension MCPServerDispatcher {
                 name: name,
                 scope: scope,
                 size: size,
+                weight: weight,
+                scale: scale,
                 color: color,
                 background: background,
                 resourcesDirectory: resourcesDir
             )
         }
         return [.text(uri: uri, mimeType: "image/svg+xml", svg)]
+    }
+
+    private func readFontResource(uri: String, rawID: String) async throws -> [MCPResourceContents] {
+        let fontID = rawID.split(separator: "?", maxSplits: 1).first.map(String.init) ?? rawID
+        guard !fontID.isEmpty else {
+            throw JSONRPCError(code: JSONRPCError.invalidParams, message: "Invalid font resource URI.")
+        }
+        let result = try await reader.withConnection { conn in
+            try AssetRenderService.readFontFile(fontID: fontID, on: conn)
+        }
+        return [.blob(uri: uri, mimeType: result.mimeType, base64: Data(result.bytes).base64EncodedString())]
     }
 }

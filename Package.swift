@@ -34,7 +34,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "71cf7b516a0329198330863e9cf958996f2e9d3a"),
         .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "a54d6a92adf937920189c80fd382e63b4ca5ece6"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "1b21cfa289c4fc36e19cb4571c44c06a12c58974"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "4d981a3a289347360dd46ea40ffd29dabf7ac312"),
         .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "e68e2935f3986652cf2a30b7e81052a96dbc5e2d"),
         .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "a1584583cc4ce1a7237b11702edd25d6a89e7340"),
         .package(
@@ -48,7 +48,7 @@ let package = Package(
             revision: "01123aa22952f8e4fdcf28a1563670ce8c1d2ac3"
         ),
         .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "bec528fc4f7e78646e66e5b80d4446d42a1dda8b"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "d7dc262a9832f0ac7ee2b0f9b71a22798ec3f371"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "18231883b5943787a3c2aaef5618a2ae63a99eb4"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),

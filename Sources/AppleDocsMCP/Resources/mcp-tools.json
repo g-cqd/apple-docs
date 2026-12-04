@@ -1,21 +1,25 @@
 [
   {
     "name": "search_docs",
-    "description": "Search Apple developer docs (keyword + semantic). Set read=true to inline the top hit.",
+    "description": "Search Apple developer docs (keyword + semantic). Prefer compact symbol/API terms; put constraints in filter args, not the query. Set read=true to inline the top hit's content.",
     "isAssetTool": false,
     "inputSchema": {
       "type": "object",
       "properties": {
-        "query": { "type": "string", "description": "Search terms, symbol name, path, or USR." },
-        "framework": { "type": "string", "description": "Framework slug, e.g. swiftui." },
-        "kind": { "type": "string", "description": "Page or symbol kind." },
+        "query": { "type": "string", "maxLength": 1024, "description": "Search terms, e.g. \"NavigationStack\"." },
+        "framework": { "type": "string", "description": "Framework slug, e.g. swiftui, app-store-review." },
+        "kind": { "type": "string", "description": "Page kind (values via list_taxonomy)." },
         "language": { "type": "string", "enum": ["swift", "objc"] },
-        "deprecated": { "type": "string", "enum": ["include", "exclude", "only"] },
-        "source": { "type": "string", "description": "Comma-separated source slugs: apple-docc, hig, wwdc, ..." },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "deprecated": { "type": "string", "enum": ["include", "exclude", "only"], "description": "Default include; use exclude when writing code." },
+        "source": { "type": "string", "description": "Source slug(s), comma-separated: apple-docc, hig, wwdc, sample-code, swift-evolution, ..." },
+        "platform": { "type": "string", "enum": ["ios", "macos", "watchos", "tvos", "visionos"] },
+        "year": { "type": "number", "description": "WWDC session year." },
+        "track": { "type": "string", "description": "WWDC track." },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Max results (default 25)." },
         "read": { "type": "boolean", "description": "Inline the top result's full content." },
         "minVersion": {
           "type": "object",
+          "description": "Min version per platform, e.g. {\"ios\":\"17.0\"}.",
           "properties": {
             "ios": { "type": "string" },
             "macos": { "type": "string" },
@@ -26,80 +30,87 @@
         },
         "match": {
           "type": "object",
+          "description": "Return only excerpt windows around matches instead of full content.",
           "properties": {
-            "query": { "type": "string" },
-            "context": { "type": "integer", "minimum": 20, "maximum": 2000 },
-            "max": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "query": { "type": "string", "maxLength": 1024, "description": "Substring to locate." },
+            "context": { "type": "integer", "minimum": 20, "maximum": 2000, "description": "Chars around each match (default 140)." },
+            "max": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Max excerpts (default 5)." },
             "caseSensitive": { "type": "boolean" }
           },
           "required": ["query"]
         },
-        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000 },
-        "page": { "type": "integer", "minimum": 1, "maximum": 10000 }
+        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000, "description": "Page size in chars (512–100000)." },
+        "page": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "1-based page; needs maxChars." }
       },
       "required": ["query"]
     }
   },
   {
     "name": "read_doc",
-    "description": "Read a documentation page as Markdown by path or symbol, with pagination, section, or match excerpts.",
+    "description": "Read a documentation page as Markdown, by path or symbol name. Long pages: pass maxChars to paginate, section for one section, or match for excerpts.",
     "isAssetTool": false,
     "inputSchema": {
       "type": "object",
       "properties": {
-        "path": { "type": "string", "description": "Document key, e.g. swiftui/view." },
+        "path": { "type": "string", "description": "Page path, e.g. swiftui/view, app-store-review/3.1." },
         "symbol": { "type": "string", "description": "Symbol name, e.g. NavigationStack." },
         "framework": { "type": "string", "description": "Disambiguates symbol." },
         "section": { "type": "string", "description": "Single section by heading." },
         "match": {
           "type": "object",
+          "description": "Return only excerpt windows around matches instead of full content.",
           "properties": {
-            "query": { "type": "string" },
-            "context": { "type": "integer", "minimum": 20, "maximum": 2000 },
-            "max": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "query": { "type": "string", "maxLength": 1024, "description": "Substring to locate." },
+            "context": { "type": "integer", "minimum": 20, "maximum": 2000, "description": "Chars around each match (default 140)." },
+            "max": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Max excerpts (default 5)." },
             "caseSensitive": { "type": "boolean" }
           },
           "required": ["query"]
         },
-        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000 },
-        "page": { "type": "integer", "minimum": 1, "maximum": 10000 }
+        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000, "description": "Page size in chars (512–100000)." },
+        "page": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "1-based page; needs maxChars." }
       }
     }
   },
   {
     "name": "list_frameworks",
-    "description": "List indexed documentation roots (frameworks, HIG, guidelines, WWDC, Swift book).",
+    "description": "List indexed documentation roots (frameworks, HIG, guidelines, WWDC, tooling, ...) with page counts.",
     "isAssetTool": false,
     "inputSchema": {
       "type": "object",
       "properties": {
-        "kind": { "type": "string", "description": "Filter by root kind." }
+        "kind": { "type": "string", "description": "Filter: framework, technology, tooling, collection, release-notes, tutorial, guidelines, design." },
+        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000, "description": "Page size in chars (512–100000)." },
+        "page": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "1-based page; needs maxChars." }
       }
     }
   },
   {
     "name": "browse",
-    "description": "Walk the documentation topic tree under a root slug or parent path.",
+    "description": "Walk the documentation topic tree: a root's pages, or one page's children via path. wwdc root returns per-year groups; pass year for that year's sessions.",
     "isAssetTool": false,
     "inputSchema": {
       "type": "object",
       "properties": {
         "framework": { "type": "string", "description": "Root slug, e.g. swiftui, design, wwdc." },
-        "path": { "type": "string", "description": "Parent path prefix to drill into." },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 200 }
+        "path": { "type": "string", "description": "Drill into a page, e.g. swiftui/view." },
+        "year": { "type": "integer", "description": "WWDC sessions of one year." },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Max pages (default 100, cap 200)." },
+        "maxChars": { "type": "integer", "minimum": 512, "maximum": 100000, "description": "Page size in chars (512–100000)." },
+        "page": { "type": "integer", "minimum": 1, "maximum": 10000, "description": "1-based page; needs maxChars." }
       },
       "required": ["framework"]
     }
   },
   {
     "name": "list_taxonomy",
-    "description": "List distinct taxonomy values (kind, role, role_heading, source_type, framework) with counts.",
+    "description": "List distinct taxonomy values with counts (top 20 per field). Use to pick valid search_docs kind filters.",
     "isAssetTool": false,
     "inputSchema": {
       "type": "object",
       "properties": {
-        "field": { "type": "string", "enum": ["kind", "role", "role_heading", "source_type", "framework"] },
-        "all": { "type": "boolean", "description": "Return full distribution instead of top 20." }
+        "field": { "type": "string", "enum": ["kind", "role", "docKind", "roleHeading", "sourceType"], "description": "Single field instead of all five." },
+        "all": { "type": "boolean", "description": "Full distribution, not top 20." }
       }
     }
   },
@@ -110,15 +121,15 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "query": { "type": "string", "description": "Name or keyword; empty lists all." },
+        "query": { "type": "string", "maxLength": 1024, "description": "Name or keyword; empty lists all." },
         "scope": { "type": "string", "enum": ["public", "private"] },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 500 }
+        "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Max results (default 100)." }
       }
     }
   },
   {
     "name": "list_apple_fonts",
-    "description": "List indexed Apple font families and font file IDs.",
+    "description": "List Apple font families and files (ids feed render_font_text).",
     "isAssetTool": true,
     "inputSchema": {
       "type": "object",
@@ -132,12 +143,22 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "SF Symbol name, e.g. pencil.and.sparkles." },
-        "scope": { "type": "string", "enum": ["public", "private"] },
+        "name": { "type": "string", "description": "Symbol name, e.g. pencil.and.sparkles." },
+        "scope": { "type": "string", "enum": ["public", "private"], "description": "Default public." },
         "format": { "type": "string", "enum": ["svg", "png"], "description": "Default png." },
-        "size": { "type": "integer", "minimum": 8, "maximum": 1024 },
-        "color": { "type": "string", "description": "Foreground hex or currentColor." },
-        "background": { "type": "string", "description": "Background hex or transparent." }
+        "size": { "type": "integer", "minimum": 8, "maximum": 1024, "description": "Square size in px." },
+        "weight": {
+          "type": "string",
+          "enum": ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"],
+          "description": "SF Symbol weight (default regular)."
+        },
+        "scale": {
+          "type": "string",
+          "enum": ["small", "medium", "large"],
+          "description": "SF Symbol scale (default medium)."
+        },
+        "color": { "type": "string", "description": "Foreground hex or \"currentColor\" (svg)." },
+        "background": { "type": "string", "description": "Background hex or \"transparent\"." }
       },
       "required": ["name"]
     }
@@ -149,9 +170,9 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "fontId": { "type": "string", "description": "Font file id from list_apple_fonts." },
+        "fontId": { "type": "string", "description": "Id from list_apple_fonts." },
         "text": { "type": "string", "description": "Text to render." },
-        "size": { "type": "integer", "minimum": 8, "maximum": 512 }
+        "size": { "type": "integer", "minimum": 8, "maximum": 512, "description": "Point size." }
       },
       "required": ["fontId"]
     }
