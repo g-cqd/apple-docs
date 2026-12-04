@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.2 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@91cb3b69effa158acf98585921a8c7a02abfdb68 # swift-ci 91cb3b6
+        uses: g-cqd/swift-ci/setup-swift@e8ccbc3314ee4dae106ba9d62ce2ca3d3e95d534 # swift-ci e8ccbc3
         with:
           swift-version: "6.4.2"
 
@@ -76,6 +76,8 @@ jobs:
           "$BIN" setup stamp-codepoints --db darwin-assets/darwin-assets.db
           "$BIN" setup prerender-symbols --db darwin-assets/darwin-assets.db --resources darwin-assets/resources
           "$BIN" setup sync-fonts --db darwin-assets/darwin-assets.db --resources darwin-assets/resources
+          # Drop raw DMG installers after extraction (only fonts/extracted ships in snapshots).
+          rm -rf darwin-assets/resources/fonts/original
           tar --zstd -cf darwin-assets.tar.zst -C darwin-assets .
 
       - name: Upload · Darwin Assets Archive
@@ -113,11 +115,25 @@ jobs:
         run: swift build -c release --product apple-docs
 
       - name: Crawl & Pack · Corpus Snapshot + Static Site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BIN="$(swift build -c release --show-bin-path)/apple-docs"
           mkdir -p out/work out/dist out/snapshot
           tar --zstd -xf darwin-assets-in/darwin-assets.tar.zst -C out/work
           cp out/work/darwin-assets.db out/work/apple-docs-v1.db
+          # Stage pinned offline model2vec model (minishlab/potion-retrieval-32M) with fail-closed SHA-256 verification.
+          MODEL_DIR="out/work/resources/models/minishlab/potion-retrieval-32M"
+          mkdir -p "$MODEL_DIR/onnx"
+          curl -fsSL --retry 3 "https://huggingface.co/minishlab/potion-retrieval-32M/resolve/6fc8051fab2a1e0ee76689cf08c853792ac285e7/onnx/model.onnx" -o "$MODEL_DIR/onnx/model.onnx"
+          curl -fsSL --retry 3 "https://huggingface.co/minishlab/potion-retrieval-32M/resolve/6fc8051fab2a1e0ee76689cf08c853792ac285e7/tokenizer.json" -o "$MODEL_DIR/tokenizer.json"
+          curl -fsSL --retry 3 "https://huggingface.co/minishlab/potion-retrieval-32M/resolve/6fc8051fab2a1e0ee76689cf08c853792ac285e7/tokenizer_config.json" -o "$MODEL_DIR/tokenizer_config.json"
+          printf '%s\n' \
+            "e82f46335878dd5d72f9544a2a7c61061659c6273ceb8815e10ff952c2e07457  $MODEL_DIR/onnx/model.onnx" \
+            "7d75cbc54318138807c401b0f0c9721117c628b39de8e8e0edb6cb17e0ee7d18  $MODEL_DIR/tokenizer.json" \
+            "6725995e3ab3039857ff5bd99178a7cdf42863abb04449e7bb31feb1f55fe567  $MODEL_DIR/tokenizer_config.json" \
+            | sha256sum -c -
+          export APPLE_DOCS_HOME="$PWD/out/work"
           "$BIN" setup sync-fonts --no-download --db out/work/apple-docs-v1.db --resources out/work/resources
           "$BIN" sync --full --db out/work/apple-docs-v1.db --concurrency 160 --rate 0
           "$BIN" consolidate --db out/work/apple-docs-v1.db
@@ -201,7 +217,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.2 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@91cb3b69effa158acf98585921a8c7a02abfdb68 # swift-ci 91cb3b6
+        uses: g-cqd/swift-ci/setup-swift@e8ccbc3314ee4dae106ba9d62ce2ca3d3e95d534 # swift-ci e8ccbc3
         with:
           swift-version: "6.4.2"
 
