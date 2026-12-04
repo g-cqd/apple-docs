@@ -199,7 +199,7 @@ jobs:
     needs: [plan, crawl-and-pack-linux, build-binaries]
     if: needs.plan.outputs.should_publish == 'true'
     permissions:
-      contents: write
+      contents: write # creates/updates weekly snapshot GitHub Release and uploads corpus + binary assets
     timeout-minutes: 30
     steps:
       - name: Download · All Release Artifacts

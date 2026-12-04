@@ -4,7 +4,7 @@ name: CI
 # `.ci/swift-ci local` runs the same checks on a developer's machine.
 on:
   push:
-    branches: [main, swift]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   merge_group:
@@ -14,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
