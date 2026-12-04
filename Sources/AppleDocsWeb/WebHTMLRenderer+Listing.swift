@@ -65,10 +65,10 @@ extension WebHTMLRenderer {
         let initialResults = renderInitialSearchResults(query: query, results: results)
         let body = """
             <h1>Search Documentation</h1>
-            <form class="search-filters" id="search-form" action="/search" method="get" role="search">
+            <form class="search-filters" id="search-form" action="/search" method="get" role="search" toolname="search_docs" tooldescription="Search Apple developer documentation by keyword, framework, kind, language, or platform">
               <div class="filter-row filter-row-query">
                 <label class="filter-label" for="search-q">Query</label>
-                <input class="filter-input" id="search-q" name="q" type="search" value="\(escapeHTML(query))" placeholder="Symbol, API, or keyword…" autocomplete="off">
+                <input class="filter-input" id="search-q" name="q" type="search" value="\(escapeHTML(query))" placeholder="Symbol, API, or keyword…" autocomplete="off" toolparamdescription="Keywords, symbol name, or natural-language question">
               </div>
               \(searchFormControls)
               <div class="filter-row filter-row-actions"><button type="submit" class="filter-button">Search</button></div>
