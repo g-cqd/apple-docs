@@ -100,8 +100,9 @@ extension WebHTMLRenderer {
             return (parts, toc, false)
         }
         parts.append("<h1>\(escapeHTML(detail.document.title))</h1>")
+        let mdContext = WebMarkdownBlockRenderer.Context(documentKey: view.key.rawValue, sourceURL: view.sourceURL)
         if let abstract = detail.document.abstract, !abstract.isEmpty {
-            parts.append("<p>\(WebMarkdownBlockRenderer.renderInline(abstract))</p>")
+            parts.append("<p>\(WebMarkdownBlockRenderer.renderInline(abstract, context: mdContext))</p>")
         }
         let decl = renderDeclarationSection(view)
         if !decl.html.isEmpty {
@@ -110,7 +111,7 @@ extension WebHTMLRenderer {
             hasLangToggle = decl.hasMultipleLanguages
         }
         for section in view.sections {
-            let rendered = renderSection(section, groups: &groups)
+            let rendered = renderSection(section, context: mdContext, groups: &groups)
             if !rendered.html.isEmpty {
                 parts.append(rendered.html)
                 if let entry = rendered.toc { toc.append(entry) }
@@ -121,6 +122,7 @@ extension WebHTMLRenderer {
 
     private static func renderSection(
         _ section: WebDocumentSection,
+        context: WebMarkdownBlockRenderer.Context,
         groups: inout WebLinkGroups
     ) -> (html: String, toc: (id: String, label: String)?) {
         let heading = section.heading.flatMap { $0.isEmpty ? nil : $0 }
@@ -149,7 +151,7 @@ extension WebHTMLRenderer {
         }
         if body.isEmpty {
             let markdown = section.contentJSON.flatMap(StoredSectionContent.markdown(contentJSON:)) ?? section.content
-            body = WebMarkdownBlockRenderer.render(markdown)
+            body = WebMarkdownBlockRenderer.render(markdown, context: context)
         }
         guard !body.isEmpty else { return ("", nil) }
         let label = heading ?? defaultSectionHeading(for: section.kind)
