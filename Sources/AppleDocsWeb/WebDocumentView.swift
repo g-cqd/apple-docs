@@ -11,6 +11,12 @@ public struct WebDocumentView: Sendable {
     public let sections: [WebDocumentSection]
     /// Declaration variants by language (more than one enables the Swift / Objective-C toggle).
     public let declarations: [WebDeclaration]
+    /// Raw DocC `declaration` section `content_json` for rich semantic token rendering with type links.
+    public let declarationJSON: String?
+    /// Upstream Apple/Swift.org URL for the "Open on …" sidebar block and `<link rel="alternate">`.
+    public let sourceURL: String?
+    /// Platform availability map (`{"ios":"16.0","macos":"13.0",…}`) for availability badges & JSON-LD.
+    public let platformsJSON: String?
     public let framework: PublicFrameworkSummary?
     public let related: [PublicRelatedDocument]
     public let children: [PublicDocumentSummary]
@@ -58,6 +64,9 @@ public struct WebDocumentView: Sendable {
             sections: records.filter { !PublicDocumentDetail.metadataSectionKinds.contains($0.sectionKind) }
                 .map(WebDocumentSection.init),
             declarations: WebDeclaration.variants(in: records),
+            declarationJSON: records.first(where: { $0.sectionKind == "declaration" })?.contentJSON,
+            sourceURL: document?.url,
+            platformsJSON: document?.platformsJSON,
             framework: framework,
             related: related,
             children: children.filter { !linked.contains($0.path) },

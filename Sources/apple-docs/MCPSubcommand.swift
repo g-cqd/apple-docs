@@ -43,7 +43,15 @@ private struct MCPServeSubcommand: AsyncParsableCommand {
     @OptionGroup var server: ServeCLIOptions
 
     func run() async throws {
-        let dispatcher = MCPServerDispatcher(databasePath: server.resolvedDatabasePath)
+        let dispatcher = MCPServerDispatcher(
+            databasePath: server.resolvedDatabasePath,
+            maxReaders: server.resolvedReaders,
+            highMemory: server.highMemory,
+            cacheCapacity: server.highMemory ? 16_384 : 256
+        )
+        if server.highMemory {
+            dispatcher.prewarm(prewarmCorpus: true)
+        }
         try await MCPHTTPServer.serve(
             dispatcher: dispatcher,
             host: server.host,

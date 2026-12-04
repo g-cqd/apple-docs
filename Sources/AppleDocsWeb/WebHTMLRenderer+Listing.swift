@@ -1,80 +1,159 @@
 public import AppleDocsOutput
 
 extension WebHTMLRenderer {
-    /// Renders the landing page: frameworks and collections grouped by kind.
+    /// Renders the landing page matching Bun's `index-page.js`: frameworks grouped by kind,
+    /// Design section extras (`/fonts`, `/symbols`), sidebar TOC, and `listing.js` filter controls.
     public static func renderIndexPage(frameworks: [PublicFrameworkSummary]) -> String {
         var order: [String] = []
-        var groups: [String: [PublicFrameworkSummary]] = [:]
+        var groups: [String: [(href: String, label: String, count: Int?)]] = [:]
         for item in frameworks {
             if groups[item.kind] == nil { order.append(item.kind) }
-            groups[item.kind, default: []].append(item)
+            groups[item.kind, default: []]
+                .append(
+                    (WebDocPath.href(item.slug), item.displayName, item.pageCount > 0 ? item.pageCount : nil)
+                )
         }
-        let sections = order.sorted()
-            .map { kind in
-                let items = (groups[kind] ?? [])
-                    .map { item in
-                        let count = item.pageCount > 0 ? "<span class=\"badge\">\(item.pageCount)</span>" : ""
-                        return
-                            "<li><a href=\"/doc/\(escapeHTML(item.slug))\">\(escapeHTML(item.displayName))</a>\(count)</li>"
-                    }
-                return "<h2>\(escapeHTML(heading(forKind: kind)))</h2><ul class=\"link-list\">\(items.joined())</ul>"
-            }
-        let body =
-            "<h1>Apple Documentation</h1><p class=\"muted\">\(frameworks.count) collections available offline.</p>"
-            + searchForm(query: "") + sections.joined(separator: "\n")
-        return page(title: "apple-docs", description: "Offline Apple developer documentation.", body: body)
-    }
+        // Inject Design extras (`/fonts`, `/symbols`) matching Bun's `homepage-extras.js`.
+        if groups["design"] == nil { order.append("design") }
+        groups["design", default: []].append(("/fonts", "Apple Fonts", nil))
+        groups["design", default: []].append(("/symbols", "SF Symbols", nil))
 
-    /// Renders `/search`: the query form and linked results (an empty query shows the form only).
-    public static func renderSearchPage(query: String, results: [PublicSearchResult]) -> String {
-        var body = "<h1>Search</h1>" + searchForm(query: query)
-        if !query.isEmpty {
-            if results.isEmpty {
-                body += "<p class=\"muted\">No results for “\(escapeHTML(query))”.</p>"
-            } else {
-                let items = results.map { result in
-                    let doc = result.document
-                    let abstract = doc.abstract.map { "<p>\(WebMarkdownBlockRenderer.renderInline($0))</p>" } ?? ""
+        let sortedKinds = order.sorted()
+        let sections = sortedKinds.map { kind -> String in
+            let id = slugify(kind)
+            let items = (groups[kind] ?? [])
+                .map { entry -> String in
+                    let badge = entry.count.map { " <span class=\"badge badge-count\">\($0)</span>" } ?? ""
                     return
-                        "<li><a href=\"\(escapeHTML(WebDocPath.href(doc.path)))\">\(escapeHTML(doc.title))</a>"
-                        + "<span class=\"badge\">\(escapeHTML(doc.framework))</span>\(abstract)</li>"
+                        "<li data-filter-kind=\"\(escapeHTML(kind))\"><a href=\"\(escapeHTML(entry.href))\">\(escapeHTML(entry.label))</a>\(badge)</li>"
                 }
-                body += "<ul class=\"results\">\(items.joined())</ul>"
+            return """
+                <section id="\(id)" class="framework-group" data-filter-kind="\(escapeHTML(kind))">
+                  <h2 class="framework-kind">\(escapeHTML(kind))</h2>
+                  <ul class="framework-list">\(items.joined())</ul>
+                </section>
+                """
+        }
+        let tocItems = sortedKinds.map { (slugify($0), $0) }
+        let sidebar =
+            tocItems.count >= 2
+            ? "<aside class=\"doc-sidebar\"><div class=\"sidebar-block\">\(renderTOC(tocItems, mobile: false))</div></aside>"
+            : ""
+        let mobileTOC = renderTOC(tocItems, mobile: true)
+        let mainClass = tocItems.count >= 2 ? "main-content has-sidebar listing" : "main-content listing"
+        let body = """
+            <h1>\(siteName)</h1>
+            \(mobileTOC)
+            <article class="doc-article">
+            \(sections.isEmpty ? "<p>No frameworks indexed yet.</p>" : sections.joined(separator: "\n"))
+            </article>
+            \(sidebar)
+            """
+        return page(
+            title: siteName,
+            description: "Apple developer documentation, indexed locally.",
+            mainClass: mainClass,
+            scripts: ["listing.js"],
+            body: body
+        )
+    }
+
+    /// Renders `/search` matching Bun's `search.js` (full filter form: framework, kind, language,
+    /// platforms, min OS versions, WWDC year/track, fuzzy/deep toggles, live `search-page.js`,
+    /// plus server-rendered initial results when `query` is provided so no-JS & SEO work immediately).
+    public static func renderSearchPage(query: String, results: [PublicSearchResult]) -> String {
+        let initialResults = renderInitialSearchResults(query: query, results: results)
+        let body = """
+            <h1>Search Documentation</h1>
+            <form class="search-filters" id="search-form" action="/search" method="get" role="search">
+              <div class="filter-row filter-row-query">
+                <label class="filter-label" for="search-q">Query</label>
+                <input class="filter-input" id="search-q" name="q" type="search" value="\(escapeHTML(query))" placeholder="Symbol, API, or keyword…" autocomplete="off">
+              </div>
+              \(searchFormControls)
+              <div class="filter-row filter-row-actions"><button type="submit" class="filter-button">Search</button></div>
+            </form>
+            <div id="search-status" class="search-status" role="status" hidden></div>
+            <div id="search-results" class="search-results">\(initialResults)</div>
+            <button id="search-load-more" class="load-more" hidden aria-label="Load more search results">Load more results</button>
+            """
+        let title = query.isEmpty ? "Search — \(siteName)" : "\(query) — Search — \(siteName)"
+        return page(
+            title: title,
+            description: "Search Apple developer documentation with filters.",
+            mainClass: "main-content search-page",
+            scripts: ["search-page.js"],
+            body: body
+        )
+    }
+
+    private static func renderInitialSearchResults(query: String, results: [PublicSearchResult]) -> String {
+        guard !query.isEmpty else { return "" }
+        guard !results.isEmpty else { return "<p class=\"muted\">No results for “\(escapeHTML(query))”.</p>" }
+        return
+            results.map { result -> String in
+                let doc = result.document
+                let abstract = doc.abstract.map { "<p>\(WebMarkdownBlockRenderer.renderInline($0))</p>" } ?? ""
+                return
+                    "<a href=\"\(escapeHTML(WebDocPath.href(doc.path)))\" class=\"search-result-card\">"
+                    + "<div class=\"search-result-title\">\(escapeHTML(doc.title))</div>"
+                    + "<span class=\"badge badge-framework\">\(escapeHTML(doc.framework))</span>\(abstract)</a>"
             }
-        }
-        let title = query.isEmpty ? "Search — apple-docs" : "\(query) — Search — apple-docs"
-        return page(title: title, body: body)
+            .joined(separator: "\n")
     }
 
-    /// Renders the static-export `/search` page: the form plus a results list filled client-side from the
-    /// prebuilt title index at `indexPath` (`app.js`).
+    private static let searchFormControls = """
+        <div class="filter-row filter-row-selects">
+          <div class="filter-group"><label class="filter-label" for="filter-framework">Framework</label><select class="filter-select" id="filter-framework" name="framework"><option value="">All</option></select></div>
+          <div class="filter-group"><label class="filter-label" for="filter-kind">Kind</label><select class="filter-select" id="filter-kind" name="kind"><option value="">All</option></select></div>
+        </div>
+        <div class="filter-row filter-row-toggles">
+          <fieldset class="filter-group"><legend class="filter-label">Language</legend><div class="filter-chips">
+            <label><input type="radio" name="language" value="" checked> All</label>
+            <label><input type="radio" name="language" value="swift"> Swift</label>
+            <label><input type="radio" name="language" value="objc"> ObjC</label>
+          </div></fieldset>
+          <fieldset class="filter-group"><legend class="filter-label">Platform</legend><div class="filter-chips">
+            <label><input type="checkbox" name="platform" value="ios"> iOS</label>
+            <label><input type="checkbox" name="platform" value="macos"> macOS</label>
+            <label><input type="checkbox" name="platform" value="watchos"> watchOS</label>
+            <label><input type="checkbox" name="platform" value="tvos"> tvOS</label>
+            <label><input type="checkbox" name="platform" value="visionos"> visionOS</label>
+          </div></fieldset>
+        </div>
+        <details class="filter-advanced"><summary>Advanced filters</summary>
+          <div class="filter-row filter-row-versions">
+            <div class="filter-group"><label class="filter-label" for="filter-min-ios">Min iOS</label><input class="filter-input filter-input-sm" id="filter-min-ios" name="min_ios" type="text" placeholder="e.g. 17.0"></div>
+            <div class="filter-group"><label class="filter-label" for="filter-min-macos">Min macOS</label><input class="filter-input filter-input-sm" id="filter-min-macos" name="min_macos" type="text" placeholder="e.g. 14.0"></div>
+            <div class="filter-group"><label class="filter-label" for="filter-min-watchos">Min watchOS</label><input class="filter-input filter-input-sm" id="filter-min-watchos" name="min_watchos" type="text" placeholder="e.g. 10.0"></div>
+            <div class="filter-group"><label class="filter-label" for="filter-min-tvos">Min tvOS</label><input class="filter-input filter-input-sm" id="filter-min-tvos" name="min_tvos" type="text" placeholder="e.g. 17.0"></div>
+            <div class="filter-group"><label class="filter-label" for="filter-min-visionos">Min visionOS</label><input class="filter-input filter-input-sm" id="filter-min-visionos" name="min_visionos" type="text" placeholder="e.g. 1.0"></div>
+          </div>
+          <div class="filter-row">
+            <div class="filter-group"><label class="filter-label" for="filter-year">WWDC Year</label><select class="filter-select" id="filter-year" name="year"><option value="">Any</option></select></div>
+            <div class="filter-group"><label class="filter-label" for="filter-track">WWDC Track</label><input class="filter-input filter-input-sm" id="filter-track" name="track" type="text" placeholder="e.g. SwiftUI"></div>
+          </div>
+          <div class="filter-row">
+            <label class="filter-checkbox"><input type="checkbox" name="fuzzy" value="1"> Include typo/fuzzy matching</label>
+            <label class="filter-checkbox"><input type="checkbox" name="deep" value="1"> Include full-text body search</label>
+          </div>
+        </details>
+        """
+
+    /// Renders the static-export `/search` page with client-side search index hook.
     public static func renderStaticSearchPage(indexPath: String) -> String {
-        let body =
-            "<h1>Search</h1>" + searchForm(query: "")
-            + "<ul class=\"results\" data-static-search=\"\(escapeHTML(indexPath))\" aria-live=\"polite\"></ul>"
-        return page(title: "Search — apple-docs", body: body)
-    }
-
-    static func searchForm(query: String, action: String = "/search", placeholder: String = "Search documentation")
-        -> String
-    {
-        """
-        <form class="search-form" action="\(escapeHTML(action))" method="get" role="search">\
-        <input type="search" name="q" value="\(escapeHTML(query))" placeholder="\(escapeHTML(placeholder))" \
-        aria-label="\(escapeHTML(placeholder))"><button type="submit">Search</button></form>
-        """
-    }
-
-    private static func heading(forKind kind: String) -> String {
-        switch kind {
-            case "framework": "Frameworks"
-            case "collection": "Collections"
-            case "tooling": "Tools"
-            case "guidelines": "Guidelines"
-            case "design": "Design"
-            case "release-notes": "Release Notes"
-            case "technology": "Technologies"
-            default: kind.prefix(1).uppercased() + kind.dropFirst()
-        }
+        let body = """
+            <h1>Search Documentation</h1>
+            <form class="search-form" action="/search" method="get" role="search">\
+            <input type="search" name="q" placeholder="Search documentation" aria-label="Search documentation">\
+            <button type="submit">Search</button></form>
+            <ul class="results" data-static-search="\(escapeHTML(indexPath))" aria-live="polite"></ul>
+            """
+        return page(
+            title: "Search — \(siteName)",
+            mainClass: "main-content search-page",
+            scripts: ["app.js"],
+            body: body
+        )
     }
 }

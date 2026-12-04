@@ -137,8 +137,8 @@ private struct BlockState {
     mutating func emitCode(_ code: String, language: String) {
         flush()
         let safeLanguage = language.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "+" }
-        let attribute = language.isEmpty || !safeLanguage ? "" : " class=\"language-\(language)\""
-        output.append("<pre><code\(attribute)>\(WebHTMLRenderer.escapeHTML(code))</code></pre>")
+        let lang = language.isEmpty || !safeLanguage ? nil : language
+        output.append(WebCodeHighlighter.renderCodeBlock(code, language: lang))
     }
 
     mutating func flush() {

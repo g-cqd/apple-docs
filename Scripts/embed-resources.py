@@ -25,7 +25,14 @@ RESOURCES = [
     ("AppleDocsSources", "Resources/sources.json", "EmbeddedSourceRegistry",
      "Documentation source definitions (`sources.json`)."),
     ("AppleDocsWeb", "Resources/style.css", "EmbeddedStylesheet", "The web UI stylesheet (`style.css`)."),
-    ("AppleDocsWeb", "Resources/app.js", "EmbeddedScript", "The web UI script (`app.js`)."),
+    ("AppleDocsWeb", "Resources/app.js", "EmbeddedScript", "The legacy web UI script (`app.js`)."),
+    ("AppleDocsWeb", "Resources/core.js", "EmbeddedCoreScript", "Core web UI bundle (`core.js`: theme, header search, page TOC)."),
+    ("AppleDocsWeb", "Resources/listing.js", "EmbeddedListingScript", "Listing web UI bundle (`listing.js`: collection filters, framework tree)."),
+    ("AppleDocsWeb", "Resources/lang-toggle.js", "EmbeddedLangToggleScript", "Swift/Objective-C declaration toggle script (`lang-toggle.js`)."),
+    ("AppleDocsWeb", "Resources/search-page.js", "EmbeddedSearchPageScript", "Interactive search page script (`search-page.js`)."),
+    ("AppleDocsWeb", "Resources/symbols-page.js", "EmbeddedSymbolsPageScript", "Interactive SF Symbols browser script (`symbols-page.js`)."),
+    ("AppleDocsWeb", "Resources/fonts-page.js", "EmbeddedFontsPageScript", "Interactive Apple Fonts previewer script (`fonts-page.js`)."),
+    ("AppleDocsWeb", "Resources/search-worker.js", "EmbeddedSearchWorkerScript", "Client-side search Web Worker (`search-worker.js`)."),
 ]
 
 

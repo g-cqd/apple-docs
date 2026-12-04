@@ -36,6 +36,16 @@ public struct SQLiteOpenOptions: Hashable, Sendable {
     /// Read-only configuration for concurrent reader pool connections and legacy imports.
     public static let readOnly = Self(mode: .readOnly, enableWAL: false, enableForeignKeys: false)
 
+    /// High-RAM read-only configuration (`cache_size = 512 MiB` per reader, `16 GiB` mmap) for
+    /// dedicated hosts with abundant memory (e.g. 64 GiB servers) so the corpus stays resident in RAM.
+    public static let readOnlyHighMemory = Self(
+        mode: .readOnly,
+        enableWAL: false,
+        enableForeignKeys: false,
+        cacheSizeKiB: 524_288,
+        mmapSizeBytes: 17_179_869_184
+    )
+
     /// Immutable read-only URI open (`file:<path>?immutable=1`, `SQLITE_OPEN_READONLY | SQLITE_OPEN_URI`):
     /// never touches `-wal` / `-shm` under `/System`.
     public static let readOnlyImmutable = Self(

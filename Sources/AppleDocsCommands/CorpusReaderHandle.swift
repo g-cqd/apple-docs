@@ -17,15 +17,32 @@ public final class CorpusReaderHandle: Sendable {
     public init(
         databasePath: String,
         resourcesDirectory: String? = nil,
-        maxReaders: Int = 4
+        maxReaders: Int = 4,
+        highMemory: Bool = false
     ) {
         self.databasePath = databasePath
         self.resourcesDirectory = resourcesDirectory ?? CorpusPaths.defaultResourcesDirectory()
-        self.pool = SQLiteReaderPool(path: databasePath, maxReaders: maxReaders)
+        self.pool = SQLiteReaderPool(
+            path: databasePath,
+            maxReaders: maxReaders,
+            options: highMemory ? .readOnlyHighMemory : .readOnly
+        )
         self.semanticLoader = SemanticStateActor(
             databasePath: databasePath,
             resourcesDirectory: self.resourcesDirectory
         )
+    }
+
+    /// Prewarms the SQLite mmap/page cache across the corpus by reading every page sequentially into OS RAM
+    /// (for high-memory servers where the full corpus fits comfortably in memory).
+    public func prewarmCorpusInRAM() async {
+        _ = try? await withConnection { conn in
+            // Force sequential page-in of documents, sections, relationships, symbols, and FTS tables into OS/SQLite RAM.
+            _ = try? conn.queryOne("SELECT SUM(length(key) + length(title)) FROM documents")
+            _ = try? conn.queryOne("SELECT SUM(length(content_text)) FROM document_sections")
+            _ = try? conn.queryOne("SELECT COUNT(*) FROM document_relationships")
+            _ = try? conn.queryOne("SELECT COUNT(*) FROM sf_symbols")
+        }
     }
 
     /// Runs a read-only ``SQLiteConnection`` closure on a pooled connection.

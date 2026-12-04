@@ -25,6 +25,7 @@ extension StaticSiteBuilder {
             "search/title-index.json"
         )
         for (name, asset) in WebAssetCatalog.assets { try output.write(asset.bytes, to: "assets/\(name)") }
+        try output.write(WebAssetCatalog.searchWorker.bytes, to: "worker/search-worker.js")
         try write("User-agent: *\nAllow: /\nSitemap: \(base)/sitemap.xml\n", "robots.txt")
         let baseTrim = base.hasSuffix("/") ? String(base.dropLast()) : base
         let openSearch = """

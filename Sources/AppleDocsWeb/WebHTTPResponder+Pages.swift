@@ -19,11 +19,31 @@ extension WebHTTPResponder {
                     return try await searchPage(query: target.query)
                 case "/symbols":
                     let query = target.query["q"] ?? ""
-                    let scope = target.query["scope"] == "private" ? "private" : "public"
-                    let symbols = try await reader.withConnection { connection in
-                        try AssetQueryService.searchSFSymbols(query: query, scope: scope, limit: 300, on: connection)
+                    let scope = target.query["scope"] == "private" ? "private" : (target.query["scope"] ?? "")
+                    let (symbols, pubCount, privCount) = try await reader.withConnection { connection in
+                        let syms = try AssetQueryService.searchSFSymbols(
+                            query: query,
+                            scope: scope.isEmpty ? "public" : scope,
+                            limit: 60,
+                            on: connection
+                        )
+                        let pub =
+                            (try? connection.queryOne("SELECT COUNT(*) FROM sf_symbols WHERE scope = 'public'")?
+                                .integer(at: 0)) ?? 0
+                        let priv =
+                            (try? connection.queryOne("SELECT COUNT(*) FROM sf_symbols WHERE scope = 'private'")?
+                                .integer(at: 0)) ?? 0
+                        return (syms, Int(pub), Int(priv))
                     }
-                    return htmlResponse(WebHTMLRenderer.renderSymbolsPage(query: query, scope: scope, symbols: symbols))
+                    return htmlResponse(
+                        WebHTMLRenderer.renderSymbolsPage(
+                            query: query,
+                            scope: scope,
+                            symbols: symbols,
+                            publicCount: pubCount,
+                            privateCount: privCount
+                        )
+                    )
                 case "/fonts":
                     let families = try await reader.withConnection { try AssetQueryService.listAppleFonts(on: $0) }
                     return htmlResponse(WebHTMLRenderer.renderFontsPage(families: families))
