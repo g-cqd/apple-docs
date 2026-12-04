@@ -33,15 +33,15 @@ struct StaticSiteBuilderTests {
         #expect(report.pagesExported == 4)  // 3 documents + the swiftui framework page
         #expect(report.failures == 0)
 
-        #expect(try read(out, "index.html").contains(#"href="/doc/swiftui""#))
+        #expect(try read(out, "index.html").contains(#"href="/docs/swiftui/""#))
         #expect(try read(out, "404.html").contains("Page not found"))
         #expect(try read(out, "assets/style.css").contains("--accent"))
         #expect(try read(out, "assets/app.js").contains("localStorage"))
-        #expect(try read(out, "doc/swiftui/index.html").contains("<h1>SwiftUI</h1>"))
-        #expect(try read(out, "doc/swiftui/view/index.html").contains("&lt;b&gt;views&lt;/b&gt;"))
-        #expect(try read(out, "doc/swiftui/view/body-8kl5o/index.html").contains("<h1>body</h1>"))
+        #expect(try read(out, "docs/swiftui/index.html").contains("<h1>SwiftUI</h1>"))
+        #expect(try read(out, "docs/swiftui/view/index.html").contains("&lt;b&gt;views&lt;/b&gt;"))
+        #expect(try read(out, "docs/swiftui/view/body-8kl5o/index.html").contains("<h1>body</h1>"))
         #expect(try read(out, "sitemap.xml").contains("<loc>https://docs.example/sitemaps/swiftui.xml</loc>"))
-        #expect(try read(out, "sitemaps/swiftui.xml").contains("<loc>https://docs.example/doc/swiftui/view</loc>"))
+        #expect(try read(out, "sitemaps/swiftui.xml").contains("<loc>https://docs.example/docs/swiftui/view/</loc>"))
         #expect(try read(out, "sitemaps/_root.xml").contains("<loc>https://docs.example/</loc>"))
         #expect(try read(out, "robots.txt").contains("Sitemap: https://docs.example/sitemap.xml"))
         #expect(try read(out, "symbols/index.html").contains("star.fill"))
@@ -105,8 +105,8 @@ struct StaticSiteBuilderTests {
         _ = try await StaticSiteBuilder.build(databasePath: fixture.databasePath, outputDirectory: out, options: opts)
         #expect(try read(out, "opensearch.xml").contains("OpenSearchDescription"))
         #expect(try read(out, "llms.txt").contains("Sitemap:"))
-        let zstPath = "\(out)/doc/swiftui/view/index.html.zst"
-        let gzPath = "\(out)/doc/swiftui/view/index.html.gz"
+        let zstPath = "\(out)/docs/swiftui/view/index.html.zst"
+        let gzPath = "\(out)/docs/swiftui/view/index.html.gz"
         #expect(FileManager.default.fileExists(atPath: zstPath))
         #expect(FileManager.default.fileExists(atPath: gzPath))
         let zstBytes = Array(try Data(contentsOf: URL(fileURLWithPath: zstPath)))

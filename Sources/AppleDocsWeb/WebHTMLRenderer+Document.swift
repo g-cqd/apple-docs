@@ -4,14 +4,62 @@ import AppleDocsOutput
 
 extension WebHTMLRenderer {
     /// Renders a `/docs/<key>/` (and `/doc/<key>`) page matching Bun's layout: breadcrumbs, `<article class="doc-article">`
-    /// with structured DocC sections & `AemiLexers` syntax highlighting, plus `<aside class="doc-sidebar">` containing
-    /// Original-resource link, framework/role/deprecated/beta + platform badges, Swift/ObjC toggle, TOC, and relationships.
-    public static func renderDocumentPage(_ view: WebDocumentView) -> String {
+    /// with structured DocC sections & `AemiLexers` syntax highlighting (or lazy framework tree `#tree-container`
+    /// on top-level framework roots), JSON-LD structured data, plus `<aside class="doc-sidebar">`.
+    public static func renderDocumentPage(_ view: WebDocumentView, baseURL: String? = nil) -> String {
         var groups = WebLinkGroups(view.related)
         let built = buildArticleParts(view: view, groups: &groups)
         let relationships = groups.take(.relationships)
         var articleParts = built.parts
         var tocItems = built.toc
+        appendRelatedAndChildren(view: view, groups: &groups, parts: &articleParts, toc: &tocItems)
+        let sidebarHTML = buildDocumentSidebar(
+            view: view,
+            tocItems: tocItems,
+            hasLangToggle: built.hasLangToggle,
+            relationships: relationships
+        )
+        let crumbs = trail(for: view)
+        let canonical = baseURL.map { "\($0)\(WebDocPath.href(view.key.rawValue))" }
+        let jsonLD = documentJSONLD(view: view, crumbs: crumbs, canonical: canonical, baseURL: baseURL)
+        let mdAlt =
+            "<link rel=\"alternate\" type=\"text/markdown\" href=\"/docs/\(escapeHTML(WebDocPath.safeKey(view.key.rawValue))).md\">"
+        let isTreeListing = view.frameworkTreeSrc != nil
+        var scripts: [String] = []
+        if isTreeListing { scripts.append("listing.js") }
+        if built.hasLangToggle { scripts.append("lang-toggle.js") }
+        let body = [
+            breadcrumbs(crumbs),
+            renderTOC(tocItems, mobile: true),
+            "<article class=\"doc-article\">\n\(articleParts.joined(separator: "\n"))\n</article>",
+            sidebarHTML
+        ]
+        .filter { !$0.isEmpty }
+        .joined(separator: "\n")
+        let mainClass =
+            (sidebarHTML.isEmpty ? "main-content" : "main-content has-sidebar") + (isTreeListing ? " listing" : "")
+        return page(
+            title: "\(view.title) — \(siteName)",
+            description: view.detail?.document.abstract,
+            canonical: canonical,
+            alternate: view.sourceURL,
+            ogType: isTreeListing ? "website" : "article",
+            headExtra: jsonLD.isEmpty ? mdAlt : "\(jsonLD)\n  \(mdAlt)",
+            mainClass: mainClass,
+            scripts: scripts,
+            body: body
+        )
+    }
+
+    private static func appendRelatedAndChildren(
+        view: WebDocumentView,
+        groups: inout WebLinkGroups,
+        parts: inout [String],
+        toc: inout [(id: String, label: String)]
+    ) {
+        if let treeSrc = view.frameworkTreeSrc {
+            parts.append("<div id=\"tree-container\" data-tree-src=\"\(escapeHTML(treeSrc))\"></div>")
+        }
         for category in WebLinkGroups.Category.allCases where category != .relationships {
             let html = linkSection(
                 id: slugify(category.defaultHeading),
@@ -19,44 +67,22 @@ extension WebHTMLRenderer {
                 groups.take(category)
             )
             if !html.isEmpty {
-                articleParts.append(html)
-                tocItems.append((slugify(category.defaultHeading), category.defaultHeading))
+                parts.append(html)
+                toc.append((slugify(category.defaultHeading), category.defaultHeading))
             }
         }
         if !view.children.isEmpty {
             let heading = view.detail == nil ? "Contents" : "In This Section"
             let id = slugify(heading)
-            articleParts.append(
+            let listHTML =
                 "<section id=\"\(id)\"><h2>\(heading)</h2>\(linkList(view.children.map { ($0.path, $0.title) }))</section>"
-            )
-            tocItems.append((id, heading))
+            if view.frameworkTreeSrc != nil {
+                parts.append("<noscript>\(listHTML)</noscript>")
+            } else {
+                parts.append(listHTML)
+                toc.append((id, heading))
+            }
         }
-        let sidebarHTML = buildDocumentSidebar(
-            view: view,
-            tocItems: tocItems,
-            hasLangToggle: built.hasLangToggle,
-            relationships: relationships
-        )
-        let mdAlt =
-            "<link rel=\"alternate\" type=\"text/markdown\" href=\"/docs/\(escapeHTML(WebDocPath.safeKey(view.key.rawValue))).md\">"
-        let body = [
-            breadcrumbs(trail(for: view)),
-            renderTOC(tocItems, mobile: true),
-            "<article class=\"doc-article\">\n\(articleParts.joined(separator: "\n"))\n</article>",
-            sidebarHTML
-        ]
-        .filter { !$0.isEmpty }
-        .joined(separator: "\n")
-        return page(
-            title: "\(view.title) — \(siteName)",
-            description: view.detail?.document.abstract,
-            alternate: view.sourceURL,
-            ogType: "article",
-            headExtra: mdAlt,
-            mainClass: sidebarHTML.isEmpty ? "main-content" : "main-content has-sidebar",
-            scripts: built.hasLangToggle ? ["lang-toggle.js"] : [],
-            body: body
-        )
     }
 
     private static func buildArticleParts(

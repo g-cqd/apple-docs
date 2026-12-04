@@ -19,11 +19,11 @@ public enum WebDocPath {
             .joined(separator: "/")
     }
 
-    /// The URL path (`/doc/<key>`, site-relative) linking to `key`: ``safeKey(_:)`` with every byte outside the
+    /// The URL path (`/docs/<key>/`, site-relative) linking to `key`: ``safeKey(_:)`` with every byte outside the
     /// RFC 3986 path character set percent-encoded (`%` itself included), so keys containing `%`, `?`, `#`, or
     /// spaces round-trip through browsers and static hosts. Servers decode it exactly once.
     public static func href(_ key: String) -> String {
-        "/doc/" + PercentEncoding.encode(safeKey(key), keeping: isPathSafe)
+        "/docs/" + PercentEncoding.encode(safeKey(key), keeping: isPathSafe) + "/"
     }
 
     /// RFC 3986 `pchar` plus `/`: unreserved, sub-delims, `:` and `@`.

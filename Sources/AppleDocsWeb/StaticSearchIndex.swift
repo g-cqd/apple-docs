@@ -52,7 +52,11 @@ enum StaticSearchIndex {
         let object: OrderedDictionary<String, JSONValue> = [
             "v": .int(2),
             "frameworks": .array(frameworks.map(JSONValue.string)),
-            "keys": column { String(WebDocPath.href($0.key).dropFirst("/doc/".count)) },
+            "keys": column {
+                var stripped = Substring(WebDocPath.href($0.key).dropFirst("/docs/".count))
+                if stripped.hasSuffix("/") { stripped = stripped.dropLast() }
+                return String(stripped)
+            },
             "titles": column(\.title),
             "abstracts": column(\.abstract),
             "fwIndices": .array(rows.map { .int(Int64($0.framework.flatMap { position[$0] } ?? -1)) }),

@@ -37,13 +37,13 @@ struct WebDocPathTests {
             decoding: await responder.respond(to: HTTPRequest(method: .get, path: "/doc/swiftui/view")).body,
             as: UTF8.self
         )
-        #expect(parent.contains("href=\"/doc/\(mapped)\""))
+        #expect(parent.contains("href=\"/docs/\(mapped)/\""))
         let page = await responder.respond(to: HTTPRequest(method: .get, path: "/doc/\(mapped)"))
         #expect(page.head.status == .ok)
 
         let out = fixture.root.appendingPathComponent("dist").path
         let report = try await StaticSiteBuilder.build(databasePath: fixture.databasePath, outputDirectory: out)
         #expect(report.failures == 0)
-        #expect(FileManager.default.fileExists(atPath: "\(out)/doc/\(mapped)/index.html"))
+        #expect(FileManager.default.fileExists(atPath: "\(out)/docs/\(mapped)/index.html"))
     }
 }

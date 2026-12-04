@@ -2,9 +2,44 @@ import AemiJSONCore
 import AppleDocsCore
 import AppleDocsOutput
 import Foundation
+import OrderedCollections
 
-/// Sidebar, metadata badges, and declaration rendering helpers for document pages.
+/// Sidebar, metadata badges, JSON-LD structured data, and declaration rendering helpers for document pages.
 extension WebHTMLRenderer {
+    static func documentJSONLD(
+        view: WebDocumentView,
+        crumbs: [(label: String, href: String?)],
+        canonical: String?,
+        baseURL: String?
+    ) -> String {
+        var obj: OrderedDictionary<String, JSONValue> = [
+            "@context": .string("https://schema.org"),
+            "@type": .string(view.detail?.document.kind == "article" ? "TechArticle" : "APIReference"),
+            "name": .string(view.title),
+            "inLanguage": .string("en"),
+            "isAccessibleForFree": .bool(true)
+        ]
+        if let desc = view.detail?.document.abstract, !desc.isEmpty { obj["description"] = .string(desc) }
+        if let canonical { obj["mainEntityOfPage"] = .string(canonical) }
+        if let sourceURL = view.sourceURL, !sourceURL.isEmpty { obj["isBasedOn"] = .string(sourceURL) }
+        let items: [JSONValue] = crumbs.enumerated()
+            .map { idx, crumb in
+                var entry: OrderedDictionary<String, JSONValue> = [
+                    "@type": .string("ListItem"),
+                    "position": .int(Int64(idx + 1)),
+                    "name": .string(crumb.label)
+                ]
+                if let href = crumb.href, let baseURL { entry["item"] = .string(baseURL + href) }
+                return .object(entry)
+            }
+        obj["breadcrumb"] = .object([
+            "@type": .string("BreadcrumbList"),
+            "itemListElement": .array(items)
+        ])
+        let json = JavaScriptJSON.stringify(.object(obj)).replacing("<", with: "\\u003c")
+        return "<script type=\"application/ld+json\">\(json)</script>"
+    }
+
     static func buildDocumentSidebar(
         view: WebDocumentView,
         tocItems: [(id: String, label: String)],

@@ -122,9 +122,19 @@ extension WebHTTPResponder {
                 extraHeaders: [(.cacheControl, "public, max-age=86400, stale-while-revalidate=604800")]
             )
         }
-        guard let view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
+        guard var view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
             return notFoundPage(path)
         }
-        return htmlResponse(WebHTMLRenderer.renderDocumentPage(view))
+        let isFrameworkRoot = !key.rawValue.contains("/")
+        if isFrameworkRoot,
+            let entry = try? await dataCache.frameworkTreeEntry(
+                slug: key.rawValue,
+                baseURL: site.baseURL,
+                using: reader
+            )
+        {
+            view = view.withFrameworkTreeSrc("/data/frameworks/\(key.rawValue)/tree.\(entry.hash).json")
+        }
+        return htmlResponse(WebHTMLRenderer.renderDocumentPage(view, baseURL: site.baseURL))
     }
 }

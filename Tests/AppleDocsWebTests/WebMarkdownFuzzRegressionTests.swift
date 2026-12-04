@@ -8,16 +8,16 @@ import Testing
 @Suite("Web links for keys with URL-significant characters (fuzz regression)")
 struct WebMarkdownFuzzRegressionTests {
     @Test func `doc hrefs percent-encode characters that are not path-safe`() {
-        #expect(WebDocPath.href("swiftui/view") == "/doc/swiftui/view")
-        #expect(WebDocPath.href("swift/optional/==(_:_:)-1j2c8") == "/doc/swift/optional/==(_:_:)-1j2c8")
-        #expect(WebDocPath.href("apple-archive/x/alu%20notes") == "/doc/apple-archive/x/alu%2520notes")
-        #expect(WebDocPath.href("a/b c?d#e") == "/doc/a/b%20c%3Fd%23e")
+        #expect(WebDocPath.href("swiftui/view") == "/docs/swiftui/view/")
+        #expect(WebDocPath.href("swift/optional/==(_:_:)-1j2c8") == "/docs/swift/optional/==(_:_:)-1j2c8/")
+        #expect(WebDocPath.href("apple-archive/x/alu%20notes") == "/docs/apple-archive/x/alu%2520notes/")
+        #expect(WebDocPath.href("a/b c?d#e") == "/docs/a/b%20c%3Fd%23e/")
     }
 
     /// libFuzzer crash-a8a34627: `[](swibtui/view oneiew)` — the target lands percent-encoded in a quoted href.
     @Test func `markdown links keep targets inside the href attribute`() {
         let html = WebHTMLRenderer.renderMarkdownFragment("2.  [](swibtui/view oneiew)")
-        #expect(html.contains(#"<a href="/doc/swibtui/view%20oneiew">"#))
+        #expect(html.contains(#"<a href="/docs/swibtui/view%20oneiew/">"#))
     }
 
     @Test func `a key containing a percent sign is reachable through its encoded link`() async throws {
@@ -35,7 +35,7 @@ struct WebMarkdownFuzzRegressionTests {
             decoding: await responder.respond(to: HTTPRequest(method: .get, path: "/doc/swiftui")).body,
             as: UTF8.self
         )
-        #expect(index.contains(#"href="/doc/swiftui/alu%2520notes""#))
+        #expect(index.contains(#"href="/docs/swiftui/alu%2520notes/""#))
         let page = await responder.respond(to: HTTPRequest(method: .get, path: "/doc/swiftui/alu%2520notes"))
         #expect(page.head.status == .ok)
         #expect(String(decoding: page.body, as: UTF8.self).contains("<h1>ALU Notes</h1>"))

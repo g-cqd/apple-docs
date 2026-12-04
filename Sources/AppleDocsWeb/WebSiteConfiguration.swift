@@ -20,14 +20,15 @@ public struct WebSiteConfiguration: Hashable, Sendable {
         self.basePath = Self.path(of: self.baseURL)
     }
 
-    /// Rewrites every root-relative URL attribute (`href="/…"`, `src="/…"`, `action="/…"`) under ``basePath``.
+    /// Rewrites every root-relative URL attribute (`href="/…"`, `src="/…"`, `action="/…"`, `data-tree-src="/…"`)
+    /// under ``basePath``.
     ///
     /// Safe on rendered pages because all dynamic text is HTML-escaped: a literal `="/` can only come from
     /// the renderer's own attributes, never from corpus content (whose `"` is emitted as `&quot;`).
     public func rooted(_ html: String) -> String {
         guard !basePath.isEmpty else { return html }
         var out = html
-        for attribute in ["href", "src", "action"] {
+        for attribute in ["href", "src", "action", "data-tree-src"] {
             out = out.replacing("\(attribute)=\"/", with: "\(attribute)=\"\(basePath)/")
         }
         return out.replacing("data-base=\"\"", with: "data-base=\"\(basePath)\"")
