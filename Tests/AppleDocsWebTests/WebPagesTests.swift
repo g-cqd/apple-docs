@@ -18,7 +18,7 @@ struct WebPagesTests {
 
         let (status, html, _) = await get(responder, "/")
         #expect(status == .ok)
-        #expect(html.contains(#"<link rel="stylesheet" href="/assets/style.css">"#))
+        #expect(html.contains(#"<link rel="stylesheet" href="/assets/style.css?v="#))
         #expect(html.contains(#"<script src="/assets/core.js" defer></script>"#))
         #expect(html.contains(#"<script src="/assets/listing.js" defer></script>"#))
         #expect(html.contains(#"href="/symbols""#) && html.contains(#"href="/fonts""#))

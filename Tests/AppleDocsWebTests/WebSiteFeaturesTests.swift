@@ -16,7 +16,7 @@ struct WebSiteFeaturesTests {
         let response = await responder.respond(to: HTTPRequest(method: .get, path: "/apple-docs/doc/swiftui/view"))
         let html = String(decoding: response.body, as: UTF8.self)
         #expect(response.head.status == .ok)
-        #expect(html.contains(#"<link rel="stylesheet" href="/apple-docs/assets/style.css">"#))
+        #expect(html.contains(#"<link rel="stylesheet" href="/apple-docs/assets/style.css?v="#))
         #expect(html.contains(#"<a href="/apple-docs/docs/swiftui/text/">Text</a>"#))
         #expect(html.contains(#"data-base="/apple-docs""#))
         #expect(!html.contains(#"href="/docs/"#))
