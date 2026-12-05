@@ -27,25 +27,25 @@ let package = Package(
         .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"])
     ] + libProducts,
     dependencies: [
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "5e703037a59e4cc3bb4c9fbe3da135092bb9e4e5"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "7c6557c35e9597ffeb47c23ca66054ca2d3fd1e7"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "a2aca017aaca1be6b40d7ba6e47aef3b599ebc0b"),
-        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "fc7d31497d7d7cc279db1b4fad6871af9b67744a"),
-        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "2d66758ae9c6df84e3dd28019d3f15149017ae63"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "c78245d7034063405df05b510c055435d3349bca"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "b84651921105bd24c3e9b820f7641c8bc351706b"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", revision: "32bd1099a6a3cb8d0cd2bd1b7bea936d614e597c"),
+        .package(url: "https://github.com/g-cqd/AemiSearch.git", revision: "0ef473d1721b9a5e97d4a5709b2e088cf2ff183c"),
+        .package(url: "https://github.com/g-cqd/AemiHTML.git", revision: "614004f2a5cc50015fc35837d2159bc6586d9fca"),
         .package(
             url: "https://github.com/g-cqd/AemiMarkdown.git",
-            revision: "68806fc4f624cf4c3730b0e494cf76a3bd90124c"
+            revision: "ed387e6d4f2584231a9028ffea3494b95c8e63d4"
         ),
-        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "c8ceb2a773b212d49fd97701f995ee05c39c5034"),
-        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "c7900629e05de74409af6f2be7c302c06f840514"),
+        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "29c4ab374f5639a6f47c29c144e071bf37f4bbd7"),
+        .package(url: "https://github.com/g-cqd/AemiHMMML.git", revision: "c48a5bfabd440fda253f86f72b7000aee9e571a1"),
         .package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
-            revision: "4657a00e25d6a97b17cda245a1f2ed0a709cb411"
+            revision: "ecb2241a372474c98b5596251a7cb8682d7ae169"
         ),
-        .package(url: "https://github.com/g-cqd/AemiURL.git", revision: "9b539e2745b6b8c7844eb52d9f5a0c63a85d73c1"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "236181ddb86708d08e6c28a09c193fbf8001be67"),
-        .package(url: "https://github.com/g-cqd/Abysm.git", revision: "1d77a6ac19671b6b1d29cf335a7d6cc3c07f5855"),
-        .package(url: "https://github.com/g-cqd/Obfuscation.git", revision: "cae0d1dffde321b945399930abf1e748b86e3780"),
+        .package(url: "https://github.com/g-cqd/AemiURL.git", revision: "b81cb76517a8312c94e23d8bd9452e1214ea6762"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "163c96962b1279ad7e2ef3ed36eca19aca4e7ec4"),
+        .package(url: "https://github.com/g-cqd/Abysm.git", revision: "9e9d9e6ef75bc2760116875d117ac81eaa9bd83d"),
+        .package(url: "https://github.com/g-cqd/Obfuscation.git", revision: "2e3cc5193d48b2c526ca6d586f9d41e15b702302"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
