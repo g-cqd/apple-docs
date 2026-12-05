@@ -9,20 +9,19 @@ carry the same list as a CycloneDX SBOM (`*.sbom.cdx.json`).
 
 | Package | Version | Revision | Direct | License | Source |
 | --- | --- | --- | --- | --- | --- |
-| `abysm` | — | `dd3931bd6b23` | yes | MIT | <https://github.com/g-cqd/Abysm.git> |
-| `aemi` | — | `59d3fe182e2c` | yes | MIT | <https://github.com/g-cqd/Aemi.git> |
-| `aemihmmml` | — | `ee6d767e7d5c` | yes | MIT | <https://github.com/g-cqd/AemiHMMML.git> |
-| `aemihtml` | — | `796aefcf28ce` | yes | MIT | <https://github.com/g-cqd/AemiHTML.git> |
-| `aemihttp` | — | `c5c715a45cce` | yes | MIT | <https://github.com/g-cqd/AemiHTTP.git> |
-| `aemijson` | — | `c232a8e3b3ea` | yes | MIT | <https://github.com/g-cqd/AemiJSON.git> |
-| `aemimarkdown` | — | `c357679bd87c` | yes | MIT | <https://github.com/g-cqd/AemiMarkdown.git> |
-| `aemimcp` | — | `9be2e2d332d1` | yes | MIT | <https://github.com/g-cqd/AemiMCP.git> |
-| `aemimermaid` | — | `74d182e67345` | no | MIT | <https://github.com/g-cqd/AemiMermaid.git> |
-| `aemiprotobuf` | — | `f0054a5ef43b` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
-| `aemiregex` | — | `f25a1632a84f` | yes | MIT | <https://github.com/g-cqd/AemiRegex.git> |
-| `aemisearch` | — | `a5c4a7156480` | yes | MIT | <https://github.com/g-cqd/AemiSearch.git> |
-| `aemitextui` | — | `aebc2c634136` | no | MIT | <https://github.com/g-cqd/AemiTextUI.git> |
-| `obfuscation` | — | `54edf49d7d1e` | yes | MIT | <https://github.com/g-cqd/Obfuscation.git> |
+| `abysm` | — | `783627f6c232` | yes | MIT | <https://github.com/g-cqd/Abysm.git> |
+| `aemi` | — | `03770724341a` | yes | MIT | <https://github.com/g-cqd/Aemi.git> |
+| `aemihmmml` | — | `cbcbc772938e` | yes | MIT | <https://github.com/g-cqd/AemiHMMML.git> |
+| `aemihtml` | — | `8de0010f591a` | yes | MIT | <https://github.com/g-cqd/AemiHTML.git> |
+| `aemihttp` | — | `a302c841bd01` | yes | MIT | <https://github.com/g-cqd/AemiHTTP.git> |
+| `aemijson` | — | `7b21c68d545f` | yes | MIT | <https://github.com/g-cqd/AemiJSON.git> |
+| `aemimarkdown` | — | `319146b3f3ee` | yes | MIT | <https://github.com/g-cqd/AemiMarkdown.git> |
+| `aemimcp` | — | `fc41eb11efd9` | yes | MIT | <https://github.com/g-cqd/AemiMCP.git> |
+| `aemiprotobuf` | — | `33317d772834` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
+| `aemiregex` | — | `ca02e30024cf` | yes | MIT | <https://github.com/g-cqd/AemiRegex.git> |
+| `aemisearch` | — | `04ca0b6b101f` | yes | MIT | <https://github.com/g-cqd/AemiSearch.git> |
+| `aemiurl` | — | `f94136fe0dbe` | yes | MIT | <https://github.com/g-cqd/AemiURL.git> |
+| `obfuscation` | — | `99b21d02fefd` | yes | MIT | <https://github.com/g-cqd/Obfuscation.git> |
 | `swift-argument-parser` | 1.8.2 | `6a52f3251125` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-argument-parser.git> |
 | `swift-asn1` | 1.7.6 | `811e7af3a182` | no | Apache-2.0 | <https://github.com/apple/swift-asn1.git> |
 | `swift-certificates` | 1.21.2 | `ac5e08be49ab` | no | Apache-2.0 | <https://github.com/apple/swift-certificates.git> |
@@ -35,4 +34,3 @@ carry the same list as a CycloneDX SBOM (`*.sbom.cdx.json`).
 | `swift-subprocess` | 1.0.2 | `dbe21bd7dfd4` | yes | Apache-2.0 | <https://github.com/swiftlang/swift-subprocess.git> |
 | `swift-syntax` | 604.0.0 | `050f1a346fbb` | no | Apache-2.0 WITH Swift-exception | <https://github.com/swiftlang/swift-syntax.git> |
 | `swift-system` | 1.9.0 | `640e5755b582` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-system.git> |
-| `urlbuilder` | — | `231da6bfa3e0` | yes | MIT | <https://github.com/g-cqd/URLBuilder.git> |
