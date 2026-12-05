@@ -22,7 +22,7 @@ concurrency:
 jobs:
   ci:
     name: Checks
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@6ca9eb21cab910d9017884b5f60af478c5a3807b # swift-ci 6ca9eb2
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@abf9590af675cbc5f9ac7e1f7a85bb8729d6870a # swift-ci abf9590
     permissions:
       contents: read
       actions: write # a save prunes the caches it replaces
@@ -37,7 +37,7 @@ jobs:
     name: Release
     needs: ci
     if: ${{ needs.ci.outputs.publish == 'true' && needs.ci.result == 'success' }}
-    uses: g-cqd/swift-ci/.github/workflows/publish.yml@6ca9eb21cab910d9017884b5f60af478c5a3807b # swift-ci 6ca9eb2
+    uses: g-cqd/swift-ci/.github/workflows/publish.yml@abf9590af675cbc5f9ac7e1f7a85bb8729d6870a # swift-ci abf9590
     permissions:
       contents: write # publishes signed tag archives, CycloneDX SBOM, and release notes
       id-token: write # SLSA build provenance attestation
@@ -45,7 +45,7 @@ jobs:
 
   scan:
     name: Code Scanning
-    uses: g-cqd/swift-ci/.github/workflows/code-scanning.yml@6ca9eb21cab910d9017884b5f60af478c5a3807b # swift-ci 6ca9eb2
+    uses: g-cqd/swift-ci/.github/workflows/code-scanning.yml@abf9590af675cbc5f9ac7e1f7a85bb8729d6870a # swift-ci abf9590
     permissions:
       contents: read
       security-events: write # uploads SARIF findings from CodeQL and Semgrep
