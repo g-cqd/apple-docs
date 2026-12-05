@@ -67,6 +67,7 @@ public enum FTSQueryBuilder: Sendable {
     // @dl:enable
 
     /// Builds a precision-preserving FTS5 expression for one whitespace-separated query word.
+    // @dl:accept -- FTS5 query word-group expansion is intentionally separate from SearchIntent tokenization
     private static func wordGroup(_ word: String) -> String? {
         let separators: Set<Unicode.Scalar> = [".", "_", ":", "/", "\\"]
         let segments = word.unicodeScalars.split(whereSeparator: separators.contains)
