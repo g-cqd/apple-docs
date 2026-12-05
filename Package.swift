@@ -42,7 +42,7 @@ let package = Package(
             url: "https://github.com/g-cqd/AemiProtobuf.git",
             revision: "6813c56fddf7cd43787bc5e8225fa242f64c91db"
         ),
-        .package(url: "https://github.com/g-cqd/URLBuilder.git", revision: "231da6bfa3e03468b669b7303c791120a930068b"),
+        .package(url: "https://github.com/g-cqd/AemiURL.git", revision: "f94136fe0dbe31d202091c34bd07a3434b722348"),
         .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "25309673cd9dfaf09d6e46fcbf0d11c2f07f1cd8"),
         .package(url: "https://github.com/g-cqd/Abysm.git", revision: "db4268016b2680df58591a6e47c6348d29ffe0df"),
         .package(url: "https://github.com/g-cqd/Obfuscation.git", revision: "bc2da6d21a5b6b6607b6080bdfadf79dc82dd1f2"),
@@ -121,7 +121,7 @@ let package = Package(
                 .product(name: "AemiRegex", package: "AemiRegex"),
                 .product(name: "OrderedCollections", package: "swift-collections"),
                 .product(name: "HTTPClient", package: "AemiHTTP"), .product(name: "HTTPCore", package: "AemiHTTP"),
-                .product(name: "URLBuilder", package: "URLBuilder")
+                .product(name: "URLBuilder", package: "AemiURL")
             ],
             path: "Sources/AppleDocsSources",
             exclude: ["Resources"],
