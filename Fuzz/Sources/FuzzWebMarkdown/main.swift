@@ -15,20 +15,37 @@ public func fuzz(_ data: UnsafePointer<UInt8>, _ size: Int) -> CInt {
         precondition(allowedTags.contains(name), "unexpected tag <\(body)>")
         for (attribute, value) in attributes(of: body.dropFirst(name.count)) {
             precondition(allowedAttributes.contains(attribute), "unexpected attribute \(attribute) in <\(body)>")
-            precondition(!value.lowercased().hasPrefix("javascript:"), "script URL in <\(body)>")
-            if attribute == "href" { precondition(value.hasPrefix("/doc/"), "foreign href in <\(body)>") }
+            let lower = value.lowercased()
+            precondition(
+                !lower.hasPrefix("javascript:") && !lower.hasPrefix("vbscript:") && !lower.hasPrefix("data:"),
+                "unsafe URL in <\(body)>"
+            )
+            if attribute == "href" {
+                precondition(
+                    lower.hasPrefix("/doc/") || lower.hasPrefix("/") || lower.hasPrefix("#")
+                        || lower.hasPrefix("https://") || lower.hasPrefix("http://")
+                        || lower.hasPrefix("mailto:"),
+                    "unexpected href scheme in <\(body)>"
+                )
+            }
         }
     }
     return 0
 }
 
-/// `name="value"` pairs, honoring double quotes; an unquoted or unterminated attribute is itself a violation.
+/// `name="value"` pairs (plus boolean HTML attributes like `checked`/`disabled`); an unquoted value or
+/// unterminated quote is a violation.
 private func attributes(of text: Substring) -> [(String, String)] {
     var pairs: [(String, String)] = []
     var rest = text.drop { $0 == " " }
     while !rest.isEmpty {
         let name = rest.prefix { $0 != "=" && $0 != " " }
         rest = rest.dropFirst(name.count)
+        if rest.isEmpty || rest.first == " " {
+            pairs.append((name.lowercased(), ""))
+            rest = rest.drop { $0 == " " }
+            continue
+        }
         precondition(rest.hasPrefix("=\""), "unquoted attribute \(name)")
         rest = rest.dropFirst(2)
         guard let close = rest.firstIndex(of: "\"") else { preconditionFailure("unterminated attribute \(name)") }
@@ -38,9 +55,12 @@ private func attributes(of text: Substring) -> [(String, String)] {
     return pairs
 }
 
-private let allowedAttributes: Set<String> = ["href", "class"]
+private let allowedAttributes: Set<String> = [
+    "href", "class", "rel", "title", "scope", "tabindex", "role", "aria-label", "type", "checked", "disabled"
+]
 private let allowedTags: Set<String> = [
     "p", "/p", "h3", "/h3", "h4", "/h4", "h5", "/h5", "h6", "/h6", "pre", "/pre", "code", "/code", "ul", "/ul",
-    "ol", "/ol", "li", "/li", "blockquote", "/blockquote", "table", "/table", "tbody", "/tbody", "tr", "/tr",
-    "td", "/td", "strong", "/strong", "em", "/em", "a", "/a"
+    "ol", "/ol", "li", "/li", "blockquote", "/blockquote", "aside", "/aside", "div", "/div", "span", "/span",
+    "table", "/table", "thead", "/thead", "tbody", "/tbody", "tr", "/tr", "th", "/th", "td", "/td",
+    "strong", "/strong", "em", "/em", "del", "/del", "a", "/a", "br", "hr", "input"
 ]

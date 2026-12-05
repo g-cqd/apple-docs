@@ -18,7 +18,14 @@ public enum FTSQueryBuilder: Sendable {
     /// `buildFtsQuery(q)` for the trimmed query.
     public static func buildLexicalQuery(_ query: String) -> String {
         let trimmed = DocumentPlainText.trim(query)
-        if hasExplicitOperator(trimmed) || trimmed.containsScalar("\"") { return trimmed }
+        if hasExplicitOperator(trimmed) || trimmed.containsScalar("\"") {
+            // Only pass explicit FTS5 syntax through verbatim when quotes are balanced; an odd number of
+            // double quotes would leave an unterminated phrase string for SQLite FTS5.
+            if trimmed.utf8.count(where: { $0 == UInt8(ascii: "\"") }) % 2 == 0 {
+                return trimmed
+            }
+            return "\"" + trimmed.replacingScalars("\"", with: "\"\"") + "\""
+        }
         var words: [String] = []
         var current = String.UnicodeScalarView()
         for scalar in trimmed.unicodeScalars {
