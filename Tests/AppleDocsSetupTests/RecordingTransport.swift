@@ -1,48 +1,55 @@
 import AppleDocsSources
-import Synchronization
+import Foundation
 
 /// Test transport: routes by URL (404 when unrouted), honors `If-None-Match` against each route's ETag with a 304,
 /// and records every request it served.
-final class RecordingTransport: UpstreamHTTPTransport {
+///
+/// Uses `NSLock` rather than `Synchronization.Mutex` because Linux Swift 6.4's ThreadSanitizer does not recognize
+/// `Mutex.withLock`'s futex synchronization as happens-before on `[UpstreamFetchRequest]` array mutations.
+final class RecordingTransport: UpstreamHTTPTransport, @unchecked Sendable {
     struct Route {
         var body: String
         var etag: String?
         var status = 200
     }
 
-    private let routes: Mutex<[String: Route]>
-    private let log = Mutex<[UpstreamFetchRequest]>([])
+    private let lock = NSLock()
+    private var routes: [String: Route]
+    private var log: [UpstreamFetchRequest] = []
 
     init(_ routes: [String: Route] = [:]) {
-        self.routes = Mutex(routes)
+        self.routes = routes
     }
 
     func set(_ url: String, body: String, etag: String? = nil) {
-        routes.withLock { $0[url] = Route(body: body, etag: etag) }
+        lock.withLock { routes[url] = Route(body: body, etag: etag) }
     }
 
     /// Answers `url` with a bare status code (e.g. 500 to make the client exhaust its retries and throw).
     func fail(_ url: String, status: Int) {
-        routes.withLock { $0[url] = Route(body: "", etag: nil, status: status) }
+        lock.withLock { routes[url] = Route(body: "", etag: nil, status: status) }
     }
 
     func remove(_ url: String) {
-        _ = routes.withLock { $0.removeValue(forKey: url) }
+        _ = lock.withLock { routes.removeValue(forKey: url) }
     }
 
-    var requests: [UpstreamFetchRequest] { log.withLock { $0 } }
+    var requests: [UpstreamFetchRequest] { lock.withLock { log } }
 
     func requestCount(matching fragment: String) -> Int {
-        log.withLock { $0.count { $0.url.contains(fragment) } }
+        lock.withLock { log.count { $0.url.contains(fragment) } }
     }
 
     func resetLog() {
-        log.withLock { $0.removeAll() }
+        lock.withLock { log.removeAll() }
     }
 
     func fetch(_ request: UpstreamFetchRequest) async throws(SourceError) -> UpstreamFetchResponse {
-        log.withLock { $0.append(request) }
-        guard let route = routes.withLock({ $0[request.url] }) else { return UpstreamFetchResponse(statusCode: 404) }
+        let route: Route? = lock.withLock {
+            log.append(request)
+            return routes[request.url]
+        }
+        guard let route else { return UpstreamFetchResponse(statusCode: 404) }
         if route.status != 200 { return UpstreamFetchResponse(statusCode: route.status) }
         if let etag = route.etag, request.ifNoneMatch == etag {
             return UpstreamFetchResponse(statusCode: 304, etag: etag)
