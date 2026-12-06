@@ -71,4 +71,25 @@ struct WebServingPipelineTests {
         let notExposed = await hidden.respond(to: HTTPRequest(method: .get, path: "/metrics"))
         #expect(notExposed.head.status == .notFound)
     }
+
+    @Test func `serving chain wires adaptive Vegas load shedding when maxInflight is set`() async throws {
+        let fixture = try WebCorpusFixture()
+        defer { fixture.remove() }
+        let responder = fixture.responder()
+        defer { Task { await responder.close() } }
+        let registry = HTTPMetricsRegistry(routes: ["/"])
+        let chain = PlatformHTTPServer.servingChain(
+            for: responder,
+            options: PlatformHTTPServer.Options(
+                rateLimitPerMinute: 0,
+                exposeMetrics: false,
+                maxInflight: 32,
+                maxQueue: 64,
+                adaptiveConcurrency: true
+            ),
+            metrics: registry
+        )
+        let response = await chain.respond(to: HTTPRequest(method: .get, path: "/"))
+        #expect(response.head.status == .ok)
+    }
 }

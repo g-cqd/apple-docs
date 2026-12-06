@@ -19,6 +19,10 @@ public enum WebHTTPServer: Sendable {
         if effectiveOptions.responseCacheBytes == 0 {
             effectiveOptions.responseCacheBytes = 64 * 1_024 * 1_024
         }
+        if effectiveOptions.maxInflight == 0 {
+            effectiveOptions.maxInflight = 256
+            effectiveOptions.maxQueue = 512
+        }
         try await PlatformHTTPServer.serve(
             responder: responder,
             host: host,

@@ -29,6 +29,14 @@ public enum PlatformHTTPServer: Sendable {
         public var maxInflight: Int
         /// Bounded waiting queue depth for the bulkhead when `maxInflight > 0`.
         public var maxQueue: Int
+        /// Enable TCP Vegas AIMD adaptive concurrency control inside `LoadSheddingMiddleware`.
+        public var adaptiveConcurrency: Bool
+        /// Handler execution placement policy (`.adaptive(threshold:)` keeps fast hits inline and offloads slow SQLite queries).
+        public var handlerExecution: HandlerExecutionPolicy
+        /// Optional TLS identity (enables HTTPS over HTTP/1.1 + HTTP/2 ALPN, and HTTP/3 over QUIC when `enableHTTP3` is true).
+        public var tls: TransportTLS?
+        /// Serve HTTP/3 (RFC 9114) over QUIC alongside TLS HTTP/1.1 + HTTP/2 when `tls != nil`.
+        public var enableHTTP3: Bool
 
         // @dl:accept -- public server configuration initializer (field-list parameter shape)
         public init(
@@ -42,7 +50,11 @@ public enum PlatformHTTPServer: Sendable {
             compressionMinimumSize: Int = 1_024,
             responseCacheBytes: Int = 0,
             maxInflight: Int = 0,
-            maxQueue: Int = 0
+            maxQueue: Int = 0,
+            adaptiveConcurrency: Bool = true,
+            handlerExecution: HandlerExecutionPolicy = .adaptive(threshold: .milliseconds(1)),
+            tls: TransportTLS? = nil,
+            enableHTTP3: Bool = true
         ) {
             self.rateLimitPerMinute = rateLimitPerMinute
             self.trustCloudflareIP = trustCloudflareIP
@@ -54,6 +66,10 @@ public enum PlatformHTTPServer: Sendable {
             self.responseCacheBytes = responseCacheBytes
             self.maxInflight = maxInflight
             self.maxQueue = maxQueue
+            self.adaptiveConcurrency = adaptiveConcurrency
+            self.handlerExecution = handlerExecution
+            self.tls = tls
+            self.enableHTTP3 = enableHTTP3
         }
         // @dl:enable
     }
@@ -121,12 +137,21 @@ public enum PlatformHTTPServer: Sendable {
         options: Options
     ) -> any HTTPResponder {
         if options.maxInflight > 0 {
+            let vegas: VegasConcurrencyController? =
+                options.adaptiveConcurrency
+                ? VegasConcurrencyController(
+                    initialLimit: min(64, options.maxInflight),
+                    minLimit: min(8, options.maxInflight),
+                    maxLimit: options.maxInflight
+                )
+                : nil
             let bulkhead = LoadSheddingMiddleware(
                 maxInflight: options.maxInflight,
                 maxQueue: options.maxQueue,
                 targetSojourn: .seconds(5),
                 interval: .seconds(10),
-                retryAfterSeconds: 1
+                retryAfterSeconds: 1,
+                adaptiveConcurrency: vegas
             )
             return wrapEdge(inner.layered(with: bulkhead), options: options)
         }
@@ -169,18 +194,33 @@ public enum PlatformHTTPServer: Sendable {
             options: options,
             metrics: HTTPMetricsRegistry(routes: metricRoutes)
         )
-        let transport = try TransportFactory.make(
-            TransportConfiguration(
-                host: host,
-                port: port,
-                backbone: .recommended,
-                performanceProfile: .maximumThroughput
-            )
+        #if canImport(Network)
+            let backbone: TransportBackbone = options.tls != nil ? .networkFramework : .recommended
+        #else
+            let backbone: TransportBackbone = .recommended
+        #endif
+        let transportConfig = TransportConfiguration(
+            host: host,
+            port: port,
+            backbone: backbone,
+            tls: options.tls,
+            performanceProfile: .maximumThroughput
         )
+        let transport = try TransportFactory.make(transportConfig)
+        #if canImport(Network)
+            let quicTransport: (any QUICServerTransport)? =
+                (options.tls != nil && options.enableHTTP3)
+                ? QUICTransportFactory.make(transportConfig, limits: .maximumThroughput)
+                : nil
+        #else
+            let quicTransport: (any QUICServerTransport)? = nil
+        #endif
         let server = HTTPServer(
             transport: transport,
             responder: chain,
-            limits: .maximumThroughput
+            quicTransport: quicTransport,
+            limits: .maximumThroughput,
+            handlerExecution: options.handlerExecution
         )
         do {
             try await server.run()

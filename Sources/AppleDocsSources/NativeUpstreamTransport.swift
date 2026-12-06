@@ -1,8 +1,8 @@
 import HTTPClient
 import HTTPCore
 
-/// Production ``UpstreamHTTPTransport`` over `g-cqd/AemiHTTP`'s ``HTTPClient``: pooled HTTP/1.1 keep-alive
-/// connections on the kqueue / epoll backbones with the in-house TLS 1.3 client (no `URLSession`, and no
+/// Production ``UpstreamHTTPTransport`` over `g-cqd/AemiHTTP`'s ``HTTPClient``: pooled HTTP/3 + HTTP/2 + HTTP/1.1
+/// connections on QUIC and the kqueue / epoll backbones with the in-house TLS 1.3 client (no `URLSession`, and no
 /// libcurl / OpenSSL on Linux), `zstd` / `gzip` / `deflate` decoding, and no response cache — conditional
 /// requests (`If-None-Match`) always reach the origin, so the sync orchestrator observes every `304`.
 ///
@@ -13,8 +13,8 @@ public final class NativeUpstreamTransport: UpstreamHTTPTransport, Sendable {
     private let userAgent: String
     private let client: HTTPClient
 
-    /// Creates a transport allowing `maxConnectionsPerHost` simultaneous connections per origin
-    /// (developer.apple.com serves HTTP/1.1, so in-flight requests need one connection each).
+    /// Creates a transport negotiating HTTP/3 (via Alt-Svc/QUIC), HTTP/2 (via TLS ALPN), and HTTP/1.1
+    /// fallback, allowing up to `maxConnectionsPerHost` simultaneous connections per origin.
     public init(
         userAgent: String = "apple-docs-swift/2.0",
         maxConnectionsPerHost: Int = 32,
@@ -25,6 +25,7 @@ public final class NativeUpstreamTransport: UpstreamHTTPTransport, Sendable {
         configuration.userAgent = userAgent
         configuration.maxConnectionsPerHost = max(1, min(maxConnectionsPerHost, 256))
         configuration.maxIdleConnectionsPerHost = configuration.maxConnectionsPerHost
+        configuration.preferredProtocols = [.http3, .http2, .http1_1]
         configuration.requestTimeout = .seconds(30)
         configuration.maxRedirects = 5
         configuration.redirectFilter = { scheme, host, port in

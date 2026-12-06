@@ -33,6 +33,16 @@ struct ServeCLIOptions: ParsableArguments {
         help: "Expose Prometheus metrics at /metrics (default: only on loopback binds)."
     )
     var metrics: Bool?
+    @Option(
+        name: .long,
+        help: "Maximum concurrent in-flight requests before adaptive CoDel/Vegas load shedding (0 uses server default)."
+    )
+    var maxInflight = 0
+    @Option(
+        name: .long,
+        help: "Bounded waiting queue depth for load shedding when --max-inflight is set."
+    )
+    var maxQueue = 0
 
     var resolvedDatabasePath: String {
         db ?? CorpusPaths.defaultDatabasePath()
@@ -47,7 +57,9 @@ struct ServeCLIOptions: ParsableArguments {
             rateLimitPerMinute: max(0, rateLimit),
             trustCloudflareIP: trustCloudflareIP,
             exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host),
-            responseCacheBytes: max(0, (cacheMB ?? 0) * 1_048_576)
+            responseCacheBytes: max(0, (cacheMB ?? 0) * 1_048_576),
+            maxInflight: max(0, maxInflight),
+            maxQueue: max(0, maxQueue)
         )
     }
 }
