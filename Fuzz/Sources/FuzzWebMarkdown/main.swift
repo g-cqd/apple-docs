@@ -62,5 +62,6 @@ private let allowedTags: Set<String> = [
     "p", "/p", "h3", "/h3", "h4", "/h4", "h5", "/h5", "h6", "/h6", "pre", "/pre", "code", "/code", "ul", "/ul",
     "ol", "/ol", "li", "/li", "blockquote", "/blockquote", "aside", "/aside", "div", "/div", "span", "/span",
     "table", "/table", "thead", "/thead", "tbody", "/tbody", "tr", "/tr", "th", "/th", "td", "/td",
-    "strong", "/strong", "em", "/em", "del", "/del", "a", "/a", "br", "hr", "input"
+    "strong", "/strong", "em", "/em", "del", "/del", "sup", "/sup", "sub", "/sub", "kbd", "/kbd", "a", "/a", "br", "hr",
+    "input"
 ]

@@ -53,6 +53,14 @@ struct WebMarkdownFuzzRegressionTests {
         }
     }
 
+    @Test func `sanitized inline sup sub kbd tags are preserved without attributes`() {
+        let html = WebHTMLRenderer.renderMarkdownFragment("<sup>$;)'</sup> <sub>2</sub> <kbd>Cmd</kbd>")
+        #expect(html.contains("<sup>"))
+        #expect(html.contains("</sup>"))
+        #expect(html.contains("<sub>2</sub>"))
+        #expect(html.contains("<kbd>Cmd</kbd>"))
+    }
+
     private static let crash90545674: [UInt8] = [
         0x23, 0x20, 0x48, 0x0A, 0x0A, 0xAD, 0x20, 0x65, 0x60, 0x0A, 0x30, 0x2E, 0x20, 0x6F, 0x6E, 0x65, 0x5C, 0x0A,
         0x3E, 0x20, 0x0A, 0x60, 0x0A, 0x31, 0x2D, 0x2D, 0x7C, 0x2D, 0x2D, 0x2D, 0x7C, 0x0A, 0x7C, 0x20, 0x3C, 0x62,

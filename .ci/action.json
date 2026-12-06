@@ -61,36 +61,37 @@
       "identifier": "apple-docs",
       "hardenedRuntime": true,
       "notarize": true,
-      "requireOnTag": true
+      "requireOnTag": false
     }
   },
   "commands": [
     {
       "id": "linux-system-packages",
-      "title": "Setup · System Packages",
+      "title": "Setup \u00b7 System Packages",
       "run": "apt-get update -qq && apt-get install -y -qq --no-install-recommends libsqlite3-dev > /dev/null",
       "before": [
         "linux-debug",
         "linux-release",
         "linux-address",
-        "linux-thread"
+        "linux-thread",
+        "archive-linux"
       ]
     },
     {
       "id": "layer-guards",
-      "title": "Quality · Layering & Scripts",
+      "title": "Quality \u00b7 Layering & Scripts",
       "run": "command -v python3 > /dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null; }; python3 -B Scripts/check-layers.py && python3 -B Scripts/test-layers.py",
       "os": "linux"
     },
     {
       "id": "dependency-audit",
-      "title": "Quality · Declared Dependencies",
+      "title": "Quality \u00b7 Declared Dependencies",
       "run": "Scripts/dependency-audit.sh",
       "os": "macOS"
     },
     {
       "id": "mutation",
-      "title": "Verification · Mutation (litmus)",
+      "title": "Verification \u00b7 Mutation (litmus)",
       "os": "macOS",
       "cadence": [
         "nightly",
@@ -109,7 +110,7 @@
     },
     {
       "id": "fuzz",
-      "title": "Verification · Fuzzing (libFuzzer + ASan)",
+      "title": "Verification \u00b7 Fuzzing (libFuzzer + ASan)",
       "run": "Fuzz/ci.sh",
       "os": "linux",
       "cadence": [
@@ -119,7 +120,7 @@
     },
     {
       "id": "benchmarks",
-      "title": "Verification · Benchmarks (vs previous commit)",
+      "title": "Verification \u00b7 Benchmarks (vs previous commit)",
       "os": "macOS",
       "cadence": [
         "push",
