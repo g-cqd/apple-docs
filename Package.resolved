@@ -1,12 +1,13 @@
 {
-  "originHash" : "ef69384ead28c50d1b340dfb6b538639dac7ec6ae4488794fdfa3beaf65b07c9",
+  "originHash" : "e626f8b82d7d08988f7c5ff1e2451706975afc4db203c5b737b19ca0a93b4bf8",
   "pins" : [
     {
       "identity" : "abysm",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Abysm.git",
       "state" : {
-        "revision" : "9e9d9e6ef75bc2760116875d117ac81eaa9bd83d"
+        "revision" : "2901d6c3acb6bab33deef82de5915582ae36de57",
+        "version" : "0.1.0"
       }
     },
     {
@@ -14,7 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "716ab57e9e4693ff009487351f737a7d422c6660"
+        "revision" : "716ab57e9e4693ff009487351f737a7d422c6660",
+        "version" : "0.1.0"
       }
     },
     {
@@ -22,7 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHMMML.git",
       "state" : {
-        "revision" : "2ddd64cf69ce4dd4042f6111160fe52651c7247e"
+        "revision" : "b6bc2e680acc2b32a661b80b87e159e9dbb6ae7b",
+        "version" : "0.1.0"
       }
     },
     {
@@ -30,7 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTML.git",
       "state" : {
-        "revision" : "f914d1c886c254b4573d07661336df59dcb2c382"
+        "revision" : "da6a7997247653f98d87bbaf750d6f4e04a2fdc1",
+        "version" : "0.1.0"
       }
     },
     {
@@ -38,7 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTTP.git",
       "state" : {
-        "revision" : "32d7050d9610ee9e1aeb207060a0f82c2e5487d2"
+        "revision" : "7e3aa8fe6a56295882317b3e58ca9568673d4479",
+        "version" : "0.1.0"
       }
     },
     {
@@ -46,7 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "cb67fc89c93e2897f8939c5c59a53aa07025f497"
+        "revision" : "a42fa56f10290019285c9417fc5522279292626e",
+        "version" : "0.1.4"
       }
     },
     {
@@ -54,7 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMarkdown.git",
       "state" : {
-        "revision" : "675e2c1d98c82ecf75320b184e5642ffda9d016c"
+        "revision" : "6fc7ef398fe47f711f6fd1d7a602806c6b9958cd",
+        "version" : "0.1.0"
       }
     },
     {
@@ -62,7 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMCP.git",
       "state" : {
-        "revision" : "c3b2e0a0fa31f16ca3395ab27f71be1e0499dc15"
+        "revision" : "f0a059da1ad6c42b8b4903e3f01a1795c4825761",
+        "version" : "0.1.0"
       }
     },
     {
@@ -70,7 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiProtobuf.git",
       "state" : {
-        "revision" : "2842c2e5569f2e7bb8fc0b25b4e301ad0497d55a"
+        "revision" : "d3c22c47e84c3dbfcbaccf42a74f4982f65bdbab",
+        "version" : "0.1.0"
       }
     },
     {
@@ -78,7 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiRegex.git",
       "state" : {
-        "revision" : "ae87104c775b6c468e8f283bd5e699aff7090c53"
+        "revision" : "bbf13a5cfc84f5737e142071b6c9cd2b63c32279",
+        "version" : "0.1.0"
       }
     },
     {
@@ -86,7 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiSearch.git",
       "state" : {
-        "revision" : "23a03090f1b9ecbe1969411f949a9f69c492a95b"
+        "revision" : "45a0cf8c97cf2978ec3e02f104f7217eda2c7e8a",
+        "version" : "0.1.0"
       }
     },
     {
@@ -94,7 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiURL.git",
       "state" : {
-        "revision" : "da56211f11f9735e25af48a61314a90a343861fd"
+        "revision" : "164c2f6abb9fcfb9a1473098745095f4d8204509",
+        "version" : "0.1.0"
       }
     },
     {
@@ -102,7 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Obfuscation.git",
       "state" : {
-        "revision" : "2e3cc5193d48b2c526ca6d586f9d41e15b702302"
+        "revision" : "2e3cc5193d48b2c526ca6d586f9d41e15b702302",
+        "version" : "0.1.0"
       }
     },
     {
