@@ -43,7 +43,7 @@ let package = Package(
             from: "0.1.0"
         ),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.0"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.1"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.0"),
         .package(url: "https://github.com/g-cqd/Obfuscation.git", from: "0.1.0"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
