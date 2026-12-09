@@ -11,11 +11,15 @@ extension MCPServerDispatcher {
         let name = try requiredString(args, key: "name", tool: "render_sf_symbol")
         let options = SFSymbolRenderArgs(args: args)
         let resourcesDir = reader.resourcesDirectory
+        let resolvedName =
+            (try? await reader.withConnection { conn in
+                try AssetQueryService.resolveCanonicalSymbolName(name: name, scope: options.scope, on: conn)
+            }) ?? name
         // Rendering the SVG validates the name and the asset for both formats; PNG bytes are served by the
         // `apple-docs://sf-symbol/<scope>/<name>.png` resource so tool results stay small (Bun parity).
         let svg = try await renderWithPermit {
             try AssetRenderService.renderSFSymbolSVG(
-                name: name,
+                name: resolvedName,
                 scope: options.scope,
                 size: options.size,
                 weight: options.weight,
@@ -27,7 +31,7 @@ extension MCPServerDispatcher {
         }
         return try PublicProjection.encodeJSON(
             PublicSymbolRender(
-                name: name,
+                name: resolvedName,
                 scope: options.scope,
                 format: options.format,
                 svg: options.format == "svg" ? svg : nil

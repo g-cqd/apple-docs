@@ -137,10 +137,14 @@ extension MCPServerDispatcher {
         let color = query["color"] ?? query["fg"] ?? "#000000"
         let background = query["background"] ?? query["bg"] ?? "transparent"
         let resourcesDir = reader.resourcesDirectory
+        let resolvedName =
+            (try? await reader.withConnection { conn in
+                try AssetQueryService.resolveCanonicalSymbolName(name: name, scope: scope, on: conn)
+            }) ?? name
         if format == "png" {
             let png = try await renderPermits.withPermit {
                 try await AssetRenderService.renderSFSymbolPNG(
-                    name: name,
+                    name: resolvedName,
                     scope: scope,
                     size: size,
                     weight: weight,
@@ -154,7 +158,7 @@ extension MCPServerDispatcher {
         }
         let svg = try await renderPermits.withPermit {
             try AssetRenderService.renderSFSymbolSVG(
-                name: name,
+                name: resolvedName,
                 scope: scope,
                 size: size,
                 weight: weight,

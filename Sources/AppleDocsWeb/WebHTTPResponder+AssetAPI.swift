@@ -43,6 +43,7 @@ extension WebHTTPResponder {
                 SELECT name, scope, categories_json, keywords_json, bitmap_only, render_unsupported,
                        codepoint, bundle_version
                 FROM sf_symbols
+                WHERE render_unsupported = 0
                 ORDER BY CASE scope WHEN 'public' THEN 0 ELSE 1 END, COALESCE(order_index, 999999), name
                 """
             )
@@ -85,9 +86,7 @@ extension WebHTTPResponder {
     private static func parseAvailabilityObject(_ raw: String?) -> JSONValue {
         guard let raw, let obj = try? AemiJSON.parse(Array(raw.utf8)).root.object else { return .null }
         return .object(
-            OrderedDictionary(
-                uniqueKeysWithValues: obj.compactMap { k, v in v.string.map { (k, JSONValue.string($0)) } }
-            )
+            OrderedDictionary(uniqueKeysWithValues: obj.compactMap { k, v in v.string.map { (k, .string($0)) } })
         )
     }
 
@@ -117,6 +116,8 @@ extension WebHTTPResponder {
     private func symbolMetadataJSON(scope: String, name: String) async -> ServerResponse {
         do {
             let payload: String? = try await reader.withConnection { conn in
+                let resolved =
+                    (try? AssetQueryService.resolveCanonicalSymbolName(name: name, scope: scope, on: conn)) ?? name
                 guard
                     let row = try conn.queryOne(
                         """
@@ -124,7 +125,7 @@ extension WebHTTPResponder {
                                order_index, codepoint, bundle_version
                         FROM sf_symbols WHERE scope = ? AND name = ? LIMIT 1
                         """,
-                        bindings: [.text(scope), .text(name)]
+                        bindings: [.text(scope), .text(resolved)]
                     )
                 else { return nil }
                 return JavaScriptJSON.stringify(try Self.symbolRowObject(row))
@@ -147,10 +148,14 @@ extension WebHTTPResponder {
         let scale = AssetRenderService.normalizeScale(query["scale"])
         let color = query["fg"] ?? query["color"] ?? (isPNG ? "#000000" : "currentColor")
         let background = query["bg"] ?? query["background"] ?? "transparent"
+        let resolvedName =
+            (try? await reader.withConnection {
+                try AssetQueryService.resolveCanonicalSymbolName(name: name, scope: scope, on: $0)
+            }) ?? name
         do {
             if isPNG {
                 let png = try await AssetRenderService.renderSFSymbolPNG(
-                    name: name,
+                    name: resolvedName,
                     scope: scope,
                     size: size,
                     weight: weight,
@@ -162,7 +167,7 @@ extension WebHTTPResponder {
                 return response(png, contentType: "image/png", extraHeaders: [(.cacheControl, "public, max-age=86400")])
             }
             let svg = try AssetRenderService.renderSFSymbolSVG(
-                name: name,
+                name: resolvedName,
                 scope: scope,
                 size: size,
                 weight: weight,

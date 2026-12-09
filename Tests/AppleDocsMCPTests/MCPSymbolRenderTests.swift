@@ -76,6 +76,42 @@ struct MCPSymbolRenderTests {
         #expect(missing["result"]["isError"].bool == true)
     }
 
+    @Test func `render_sf_symbol and symbol resource resolve legacy aliases to canonical glyphs`() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "apple-docs-mcp-alias-\(UUID().uuidString)"
+        )
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let symbols = dir.appendingPathComponent("symbols/public", isDirectory: true)
+        try FileManager.default.createDirectory(at: symbols, withIntermediateDirectories: true)
+        try Data(Self.svg.utf8).write(to: symbols.appendingPathComponent("numbers.rectangle.svg"))
+        let dbPath = dir.appendingPathComponent("corpus.db").path
+        let store = try CorpusStore(path: dbPath, options: .readWrite)
+        try store.connection.execute(
+            """
+            INSERT INTO sf_symbols (name, scope, categories_json, keywords_json, aliases_json, order_index)
+            VALUES ('numbers.rectangle', 'public', '["textformatting"]', '[]', '["123.rectangle"]', 5938)
+            """
+        )
+        store.close()
+        let dispatcher = MCPServerDispatcher(databasePath: dbPath, resourcesDirectory: dir.path)
+        defer { Task { await dispatcher.close() } }
+
+        let toolRes = try await call(
+            dispatcher,
+            #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"render_sf_symbol","arguments":{"name":"123.rectangle","format":"svg"}}}"#
+        )
+        let payload = try AemiJSON.parse(Array((toolRes["result"]["content"][index: 0]["text"].string ?? "").utf8))
+            .root
+        #expect(payload["name"].string == "numbers.rectangle")
+        #expect(payload["svg"].string?.contains("<svg") == true)
+
+        let uriRes = try await call(
+            dispatcher,
+            #"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"apple-docs://sf-symbol/public/123.rectangle.svg"}}"#
+        )
+        #expect(uriRes["result"]["contents"][index: 0]["text"].string?.contains("<svg") == true)
+    }
+
     @Test(.enabled(if: MCPSymbolRenderTests.hasRasterizer))
     func `png resource rasterizes to a base64 PNG blob`() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(

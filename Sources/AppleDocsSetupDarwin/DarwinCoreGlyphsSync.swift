@@ -73,10 +73,13 @@ public enum DarwinCoreGlyphsSync: Sendable {
             throw SetupError.unsupportedOnPlatform(feature: "CoreGlyphs SF Symbols catalog sync")
         #endif
     }
+}
 
-    #if os(macOS)
+#if os(macOS)
+    extension DarwinCoreGlyphsSync {
         private struct CatalogData {
             let sortedNames: [String]
+            let obsoleteAliases: [String]
             let availability: [String: String]
             let categories: [String: [String]]
             let keywords: [String: [String]]
@@ -115,6 +118,20 @@ public enum DarwinCoreGlyphsSync: Sendable {
             names.formUnion(categories.keys)
             names.formUnion(keywords.keys)
             names.subtract(catalogMetaNames)
+
+            // Renamed/deprecated alias keys (e.g. `123.rectangle` -> `numbers.rectangle`) appear in
+            // `name_availability.plist` but do not have standalone glyphs in `Assets.car`. Keep them in
+            // `aliases_json` on their canonical row and exclude them as standalone rows.
+            var aliasKeysToDrop = Set<String>()
+            var aliasesByCanonical: [String: [String]] = [:]
+            for (alias, canonical) in aliasesRaw {
+                guard !canonical.isEmpty, alias != canonical else { continue }
+                aliasesByCanonical[canonical, default: []].append(alias)
+                if names.contains(canonical) {
+                    aliasKeysToDrop.insert(alias)
+                }
+            }
+            names.subtract(aliasKeysToDrop)
             guard !names.isEmpty else {
                 throw SetupError.ioFailure("No symbols found in \(resourcesURL.path)")
             }
@@ -123,10 +140,6 @@ public enum DarwinCoreGlyphsSync: Sendable {
             orderByName.reserveCapacity(orderList.count)
             for (idx, name) in orderList.enumerated() { orderByName[name] = idx }
 
-            var aliasesByCanonical: [String: [String]] = [:]
-            for (alias, canonical) in aliasesRaw {
-                aliasesByCanonical[canonical, default: []].append(alias)
-            }
             let sortedNames = names.sorted { lhs, rhs in
                 let lo = orderByName[lhs] ?? Int.max
                 let ro = orderByName[rhs] ?? Int.max
@@ -134,6 +147,7 @@ public enum DarwinCoreGlyphsSync: Sendable {
             }
             return CatalogData(
                 sortedNames: sortedNames,
+                obsoleteAliases: aliasKeysToDrop.sorted(),
                 availability: symbolsAvailability,
                 categories: categories,
                 keywords: keywords,
@@ -145,79 +159,90 @@ public enum DarwinCoreGlyphsSync: Sendable {
 
         private static func writeCatalog(_ catalog: CatalogData, scope: String, into store: CorpusStore) throws {
             try store.connection.transaction {
+                try purgeObsoleteAliases(catalog.obsoleteAliases, scope: scope, on: store.connection)
                 for name in catalog.sortedNames {
-                    let categories = catalog.categories[name] ?? []
-                    let keywords = catalog.keywords[name] ?? []
-                    let aliases = (catalog.aliases[name] ?? []).sorted()
-                    let avail = catalog.availability[name].map { ["release": $0] } ?? [:]
-
-                    try store.connection.execute(
-                        """
-                        INSERT INTO sf_symbols (
-                            name, scope, categories_json, keywords_json, aliases_json,
-                            availability_json, order_index, bundle_version, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-                        ON CONFLICT(scope, name) DO UPDATE SET
-                            categories_json = excluded.categories_json,
-                            keywords_json = excluded.keywords_json,
-                            aliases_json = excluded.aliases_json,
-                            availability_json = excluded.availability_json,
-                            order_index = excluded.order_index,
-                            bundle_version = COALESCE(excluded.bundle_version, sf_symbols.bundle_version),
-                            updated_at = datetime('now')
-                        """,
-                        bindings: [
-                            .text(name),
-                            .text(scope),
-                            .text(encodeJSON(categories, fallback: "[]")),
-                            .text(encodeJSON(keywords, fallback: "[]")),
-                            .text(encodeJSON(aliases, fallback: "[]")),
-                            .text(encodeJSON(avail, fallback: "{}")),
-                            catalog.orderByName[name].map { .integer(Int64($0)) } ?? .null,
-                            .optionalText(catalog.bundleVersion)
-                        ]
-                    )
-                    try store.connection.execute(
-                        "DELETE FROM sf_symbols_fts WHERE rowid = (SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?)",
-                        bindings: [.text(scope), .text(name)]
-                    )
-                    try store.connection.execute(
-                        """
-                        INSERT INTO sf_symbols_fts (rowid, name, keywords, categories, aliases)
-                        VALUES ((SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?), ?, ?, ?, ?)
-                        """,
-                        bindings: [
-                            .text(scope),
-                            .text(name),
-                            .text(name),
-                            .text(keywords.joined(separator: " ")),
-                            .text(categories.joined(separator: " ")),
-                            .text(aliases.joined(separator: " "))
-                        ]
-                    )
+                    try upsertSymbol(name, from: catalog, scope: scope, on: store.connection)
                 }
             }
         }
 
-        private static func readPlistDictionary(at url: URL) -> [String: Any] {
-            guard let data = try? BoundedFileReader.readData(at: url, maxBytes: 32 * 1_048_576),
-                let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
-                let dict = plist as? [String: Any]
-            else { return [:] }
-            return dict
+        private static func purgeObsoleteAliases(
+            _ aliases: [String],
+            scope: String,
+            on connection: SQLiteConnection
+        ) throws {
+            let ftsDelete =
+                "DELETE FROM sf_symbols_fts WHERE rowid = (SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?)"
+            let rowDelete = "DELETE FROM sf_symbols WHERE scope = ? AND name = ?"
+            for alias in aliases {
+                let b: [SQLiteValue] = [.text(scope), .text(alias)]
+                try connection.execute(ftsDelete, bindings: b)
+                try connection.execute(rowDelete, bindings: b)
+            }
         }
 
-        private static func readPlistArray(at url: URL) -> [Any] {
+        private static func upsertSymbol(
+            _ name: String,
+            from catalog: CatalogData,
+            scope: String,
+            on connection: SQLiteConnection
+        ) throws {
+            let categories = catalog.categories[name] ?? []
+            let keywords = catalog.keywords[name] ?? []
+            let aliases = (catalog.aliases[name] ?? []).sorted()
+            let avail = catalog.availability[name].map { ["release": $0] } ?? [:]
+            try connection.execute(
+                """
+                INSERT INTO sf_symbols (
+                    name, scope, categories_json, keywords_json, aliases_json,
+                    availability_json, order_index, bundle_version, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(scope, name) DO UPDATE SET
+                    categories_json = excluded.categories_json, keywords_json = excluded.keywords_json,
+                    aliases_json = excluded.aliases_json, availability_json = excluded.availability_json,
+                    order_index = excluded.order_index,
+                    bundle_version = COALESCE(excluded.bundle_version, sf_symbols.bundle_version),
+                    updated_at = datetime('now')
+                """,
+                bindings: [
+                    .text(name), .text(scope),
+                    .text(encodeJSON(categories, fallback: "[]")), .text(encodeJSON(keywords, fallback: "[]")),
+                    .text(encodeJSON(aliases, fallback: "[]")), .text(encodeJSON(avail, fallback: "{}")),
+                    catalog.orderByName[name].map { .integer(Int64($0)) } ?? .null,
+                    .optionalText(catalog.bundleVersion)
+                ]
+            )
+            let pair: [SQLiteValue] = [.text(scope), .text(name)]
+            try connection.execute(
+                "DELETE FROM sf_symbols_fts WHERE rowid = (SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?)",
+                bindings: pair
+            )
+            try connection.execute(
+                """
+                INSERT INTO sf_symbols_fts (rowid, name, keywords, categories, aliases)
+                VALUES ((SELECT rowid FROM sf_symbols WHERE scope = ? AND name = ?), ?, ?, ?, ?)
+                """,
+                bindings: pair + [
+                    .text(name), .text(keywords.joined(separator: " ")),
+                    .text(categories.joined(separator: " ")), .text(aliases.joined(separator: " "))
+                ]
+            )
+        }
+
+        private static func readPlist<T>(at url: URL) -> T? {
             guard let data = try? BoundedFileReader.readData(at: url, maxBytes: 32 * 1_048_576),
                 let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
-                let array = plist as? [Any]
-            else { return [] }
-            return array
+                let typed = plist as? T
+            else { return nil }
+            return typed
         }
+
+        private static func readPlistDictionary(at url: URL) -> [String: Any] { readPlist(at: url) ?? [:] }
+        private static func readPlistArray(at url: URL) -> [Any] { readPlist(at: url) ?? [] }
 
         private static func encodeJSON<T: Encodable>(_ value: T, fallback: String) -> String {
             guard let data = try? JSONEncoder().encode(value) else { return fallback }
             return String(decoding: data, as: UTF8.self)
         }
-    #endif
-}
+    }
+#endif

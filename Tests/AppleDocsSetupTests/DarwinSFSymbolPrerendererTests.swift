@@ -76,5 +76,47 @@ struct DarwinSFSymbolPrerendererTests {
             #expect(boldSVG.contains("<path d="))
             #expect(regSVG != boldSVG)
         }
+
+        @Test("CoreGlyphs sync excludes renamed aliases from standalone rows and purges stale alias rows")
+        func coreGlyphsSyncExcludesRenamedAliases() throws {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "apple-docs-cg-alias-\(UUID().uuidString)"
+            )
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let resources = dir.appendingPathComponent("CoreGlyphs.bundle/Contents/Resources", isDirectory: true)
+            try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+
+            let writePlist: (Any, String) throws -> Void = { obj, rel in
+                let data = try PropertyListSerialization.data(fromPropertyList: obj, format: .xml, options: 0)
+                try data.write(to: dir.appendingPathComponent("CoreGlyphs.bundle/Contents/\(rel)"))
+            }
+            try writePlist(["CFBundleShortVersionString": "1.0"], "Info.plist")
+            try writePlist(
+                ["symbols": ["numbers.rectangle": "2024", "123.rectangle": "2021"]],
+                "Resources/name_availability.plist"
+            )
+            try writePlist(["numbers.rectangle"], "Resources/symbol_order.plist")
+            try writePlist(["numbers.rectangle": ["textformatting"]], "Resources/symbol_categories.plist")
+            try writePlist(["123.rectangle": "numbers.rectangle"], "Resources/name_aliases.strings")
+
+            let store = try CorpusStore(path: dir.appendingPathComponent("corpus.db").path, options: .readWrite)
+            defer { store.close() }
+            try store.connection.execute(
+                "INSERT INTO sf_symbols (name, scope, categories_json, keywords_json, aliases_json) VALUES ('123.rectangle', 'public', '[]', '[]', '[]')"
+            )
+
+            let report = try DarwinCoreGlyphsSync.sync(
+                into: store,
+                bundlePath: dir.appendingPathComponent("CoreGlyphs.bundle").path,
+                scope: "public"
+            )
+            #expect(report.symbolsSynced == 1)
+            let ghost = try store.connection.queryOne("SELECT name FROM sf_symbols WHERE name = '123.rectangle'")
+            #expect(ghost == nil)
+            let canonical = try store.connection.queryOne(
+                "SELECT aliases_json FROM sf_symbols WHERE name = 'numbers.rectangle'"
+            )
+            #expect(try canonical?.text(at: 0).contains("123.rectangle") == true)
+        }
     #endif
 }

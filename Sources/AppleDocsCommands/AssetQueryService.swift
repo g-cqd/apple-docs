@@ -6,6 +6,35 @@ import Foundation
 
 /// Cross-platform SF Symbols and Apple Fonts query service over a Swift v1 ``SQLiteConnection``.
 public enum AssetQueryService: Sendable {
+    /// Resolves a legacy/renamed SF Symbol alias (e.g. `123.rectangle`) to its canonical name
+    /// (`numbers.rectangle`) via `sf_symbols.aliases_json`, returning `name` unchanged when no alias matches.
+    public static func resolveCanonicalSymbolName(
+        name: String,
+        scope: String = "public",
+        on connection: SQLiteConnection
+    ) throws(SQLiteError) -> String {
+        let validScope = (scope == "private") ? "private" : "public"
+        let needle = "%\"\(CorpusQueryService.escapeLike(name.lowercased()))\"%"
+        let rows = try connection.query(
+            """
+            SELECT name, aliases_json
+            FROM sf_symbols
+            WHERE scope = ? AND LOWER(COALESCE(aliases_json, '')) LIKE ? ESCAPE '\\'
+            ORDER BY COALESCE(order_index, 9999999) ASC, name ASC
+            LIMIT 8
+            """,
+            bindings: [.text(validScope), .text(needle)]
+        )
+        let targetLower = name.lowercased()
+        for row in rows {
+            let aliases = decodeStringArray(try row.optionalText(at: 1))
+            if aliases.contains(where: { $0.lowercased() == targetLower }) {
+                return try row.text(at: 0)
+            }
+        }
+        return name
+    }
+
     /// Searches `sf_symbols` by name, keyword, category, or alias within `scope` (`public` or `private`).
     public static func searchSFSymbols(
         query: String,
