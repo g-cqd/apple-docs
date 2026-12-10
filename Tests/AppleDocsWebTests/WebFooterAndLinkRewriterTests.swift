@@ -54,8 +54,15 @@ struct WebFooterAndLinkRewriterTests {
                 encoding: .utf8
             )
 
+        try "27.0.1\n"
+            .write(
+                to: stateDir.appendingPathComponent("applied-snapshot-macos"),
+                atomically: true,
+                encoding: .utf8
+            )
         let resolved = WebFooterProvenance.resolve(databasePath: dbPath, environment: [:])
         #expect(resolved.snapshotTag == "snapshot-20261206")
+        #expect(resolved.buildMacos == "27.0.1")
         #expect(resolved.commitHash == "61ccf09")
         #expect(resolved.buildDate == "2026-12-06")
     }

@@ -63,7 +63,7 @@ public struct WebFooterProvenance: Hashable, Sendable {
             overrides.buildMacos
             ?? cleanToken(env["APPLE_DOCS_BUILD_MACOS"], maxLength: 32)
             ?? cleanToken(meta["build_macos"] ?? meta["macos_version"], maxLength: 32)
-            ?? currentMacOSVersion()
+            ?? readStateFile(stateDir.appendingPathComponent("applied-snapshot-macos"), maxLength: 32)
 
         return WebFooterProvenance(
             buildDate: buildDate,
@@ -182,18 +182,5 @@ public struct WebFooterProvenance: Hashable, Sendable {
         let comps = cal.dateComponents([.year, .month, .day], from: date)
         guard let y = comps.year, let m = comps.month, let d = comps.day else { return "" }
         return String(format: "%04d-%02d-%02d", y, m, d)
-    }
-
-    private static func currentMacOSVersion() -> String? {
-        #if os(macOS)
-            let v = ProcessInfo.processInfo.operatingSystemVersion
-            guard v.majorVersion > 0 else { return nil }
-            if v.patchVersion > 0 {
-                return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
-            }
-            return "\(v.majorVersion).\(v.minorVersion)"
-        #else
-            return nil
-        #endif
     }
 }
