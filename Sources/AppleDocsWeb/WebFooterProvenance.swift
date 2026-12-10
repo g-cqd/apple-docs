@@ -101,6 +101,7 @@ public struct WebFooterProvenance: Hashable, Sendable {
         parts.append(
             "based on <a href=\"https://developer.apple.com\" rel=\"noopener noreferrer\">Apple Developer Documentation</a>"
         )
+        parts.append("<a href=\"/orphans\">Unlinked Pages</a>")
         parts.append("<a href=\"/llms.txt\">llms.txt</a>")
         parts.append("<a href=\"/.well-known/mcp/server-card.json\">MCP</a>")
         parts.append("<a href=\"/.well-known/agent-skills/index.json\">Agent Skills</a>")

@@ -60,9 +60,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.2 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@50b752c25f647ec2be845c6130baadabd523bad1 # v0.1.8
+        uses: g-cqd/swift-ci/setup-swift@7aa5bb62b57701ff1f02d3c180ed26212d4ef4b1 # v0.1.9
         with:
-          swift-version: "6.4.2"
+          swift-version: "6.4.3"
 
       - name: Cache · SwiftPM Build Restore
         id: swift-build-cache
@@ -107,7 +107,7 @@ jobs:
     name: Crawl & Pack · Corpus Snapshot · Linux
     runs-on: ubuntu-24.04
     container:
-      image: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
+      image: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
     needs: [plan, extract-macos]
     timeout-minutes: 180
     steps:
@@ -197,7 +197,7 @@ jobs:
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     container:
-      image: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
+      image: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
     timeout-minutes: 45
     steps:
       - name: Setup · Check Out Sources
@@ -265,9 +265,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.2 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@50b752c25f647ec2be845c6130baadabd523bad1 # v0.1.8
+        uses: g-cqd/swift-ci/setup-swift@7aa5bb62b57701ff1f02d3c180ed26212d4ef4b1 # v0.1.9
         with:
-          swift-version: "6.4.2"
+          swift-version: "6.4.3"
 
       - name: Cache · SwiftPM Build Restore
         id: swift-build-cache

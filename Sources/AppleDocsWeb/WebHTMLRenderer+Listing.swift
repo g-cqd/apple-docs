@@ -21,6 +21,8 @@ extension WebHTMLRenderer {
         if groups["design"] == nil { order.append("design") }
         groups["design", default: []].append(("/fonts", "Apple Fonts", nil))
         groups["design", default: []].append(("/symbols", "SF Symbols", nil))
+        if groups["collection"] == nil { order.append("collection") }
+        groups["collection", default: []].append(("/orphans", "Unlinked Pages", nil))
 
         let sortedKinds = order.sorted()
         let sections = sortedKinds.map { kind -> String in
@@ -39,12 +41,8 @@ extension WebHTMLRenderer {
                 """
         }
         let tocItems = sortedKinds.map { (slugify($0), $0) }
-        let sidebar =
-            tocItems.count >= 2
-            ? "<aside class=\"doc-sidebar\"><div class=\"sidebar-block\">\(renderTOC(tocItems, mobile: false))</div></aside>"
-            : ""
-        let mobileTOC = renderTOC(tocItems, mobile: true)
-        let mainClass = tocItems.count >= 2 ? "main-content has-sidebar listing" : "main-content listing"
+        let chrome = listingSidebarChrome(tocItems: tocItems)
+        let (sidebar, mobileTOC, mainClass) = (chrome.sidebar, chrome.mobileTOC, chrome.mainClass)
         let body = """
             <h1>\(siteName)</h1>
             \(mobileTOC)
@@ -222,5 +220,19 @@ extension WebHTMLRenderer {
         let segs = path.split(separator: "/").suffix(2).map(String.init)
         let decoded = segs.joined(separator: " ").removingPercentEncoding ?? segs.joined(separator: " ")
         return humanizeSlug(decoded)
+    }
+
+    static func listingSidebarChrome(
+        tocItems: [(String, String)]
+    ) -> (sidebar: String, mobileTOC: String, mainClass: String) {
+        let hasSidebar = tocItems.count >= 2
+        let sidebar =
+            hasSidebar
+            ? "<aside class=\"doc-sidebar\"><div class=\"sidebar-block\">\(renderTOC(tocItems, mobile: false))</div></aside>"
+            : ""
+        return (
+            sidebar, renderTOC(tocItems, mobile: true),
+            hasSidebar ? "main-content has-sidebar listing" : "main-content listing"
+        )
     }
 }

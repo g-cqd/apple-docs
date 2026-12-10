@@ -27,6 +27,7 @@ final class WebDataCache: Sendable {
     private struct State: Sendable {
         var searchArtifacts: SearchArtifacts?
         var frameworkTrees: [String: FrameworkTreeEntry] = [:]
+        var orphanSummary: WebOrphanCatalog.Summary?
         var frameworkTreeOrder: [String] = []
     }
 
@@ -75,6 +76,20 @@ final class WebDataCache: Sendable {
 
     func frameworkTree(slug: String, using reader: CorpusReaderHandle) async throws -> [UInt8]? {
         try await frameworkTreeEntry(slug: slug, using: reader)?.bytes
+    }
+
+    func orphanSummary(using reader: CorpusReaderHandle) async throws -> WebOrphanCatalog.Summary {
+        if let cached = mutex.withLock({ $0.orphanSummary }) {
+            return cached
+        }
+        let built = try await reader.withConnection { conn in
+            try WebOrphanCatalog.loadSummary(on: conn)
+        }
+        return mutex.withLock { state in
+            if let cached = state.orphanSummary { return cached }
+            state.orphanSummary = built
+            return built
+        }
     }
 
     static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {
@@ -151,54 +166,6 @@ final class WebDataCache: Sendable {
             aliasMap[try row.text(at: 1)] = .string(try row.text(at: 0))
         }
         return (aliasMap.count, Array(JavaScriptJSON.stringify(.object(aliasMap)).utf8))
-    }
-
-    private static func buildFrameworkTree(
-        slug: String,
-        on connection: SQLiteConnection
-    ) throws -> [UInt8]? {
-        guard try connection.queryOne("SELECT slug FROM roots WHERE slug = ? LIMIT 1", bindings: [.text(slug)]) != nil
-        else { return nil }
-        // @dl:disable -- SQLite tree-child query and JSON projection
-        let edgeRows = try connection.query(
-            """
-            SELECT r.from_key, r.to_key
-            FROM document_relationships r
-            JOIN documents d ON d.key = r.from_key
-            WHERE d.framework = ? AND r.relation_type = 'child'
-            ORDER BY r.from_key, r.sort_order, r.to_key
-            """,
-            bindings: [.text(slug)]
-        )
-        guard !edgeRows.isEmpty else { return nil }
-        let edges: [JSONValue] = try edgeRows.map { row in
-            .object([
-                "from_key": .string(try row.text(at: 0)),
-                "to_key": .string(try row.text(at: 1))
-            ])
-        }
-        let docRows = try connection.query(
-            "SELECT key, title, role, role_heading FROM documents WHERE framework = ?",
-            bindings: [.text(slug)]
-        )
-        var docs: OrderedDictionary<String, JSONValue> = [:]
-        for row in docRows {
-            let key = try row.text(at: 0)
-            let title = try row.text(at: 1)
-            let role = try row.optionalText(at: 2)
-            let roleHeading = try row.optionalText(at: 3)
-            docs[key] = .object([
-                "title": .string(title),
-                "role_heading": .string(roleHeading ?? role ?? "Other"),
-                "href": .string(WebDocPath.href(key))
-            ])
-        }
-        let payload: OrderedDictionary<String, JSONValue> = [
-            "edges": .array(edges),
-            "docs": .object(docs)
-        ]
-        // @dl:enable
-        return Array(JavaScriptJSON.stringify(.object(payload)).utf8)
     }
 
     private static func shortSHA256(_ bytes: [UInt8]) -> String {

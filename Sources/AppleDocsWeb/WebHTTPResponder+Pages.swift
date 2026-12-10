@@ -35,22 +35,10 @@ extension WebHTTPResponder {
                     return try await symbolsPage(query: target.query, prefersMarkdown: prefersMarkdown)
                 case "/fonts":
                     return try await fontsPage(prefersMarkdown: prefersMarkdown)
+                case "/orphans", "/orphans/":
+                    return try await serveOrphansIndexPage()
                 default:
-                    if path.hasPrefix("/docs/") {
-                        return try await documentOrMarkdownPage(
-                            path: path,
-                            prefix: "/docs/",
-                            prefersMarkdown: prefersMarkdown
-                        )
-                    }
-                    if path.hasPrefix("/doc/") {
-                        return try await documentOrMarkdownPage(
-                            path: path,
-                            prefix: "/doc/",
-                            prefersMarkdown: prefersMarkdown
-                        )
-                    }
-                    return notFoundPage(path)
+                    return try await routePrefixedPage(path: path, prefersMarkdown: prefersMarkdown)
             }
         } catch {
             return notFoundPage(path, status: .internalServerError)
@@ -164,7 +152,7 @@ extension WebHTTPResponder {
         )
     }
 
-    private func documentOrMarkdownPage(
+    func documentOrMarkdownPage(
         path: String,
         prefix: String,
         prefersMarkdown: Bool
