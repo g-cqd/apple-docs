@@ -32,7 +32,17 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
 
     public init(reader: CorpusReaderHandle, site: WebSiteConfiguration = WebSiteConfiguration()) {
         self.reader = reader
-        self.site = site
+        if site.provenance.snapshotTag == nil || site.provenance.commitHash == nil {
+            self.site = WebSiteConfiguration(
+                baseURL: site.baseURL,
+                provenance: WebFooterProvenance.resolve(
+                    databasePath: reader.databasePath,
+                    overrides: site.provenance
+                )
+            )
+        } else {
+            self.site = site
+        }
         self.dataCache = WebDataCache()
     }
 
@@ -42,25 +52,13 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         site: WebSiteConfiguration = WebSiteConfiguration(),
         maxReaders: Int = 4
     ) {
-        let resolvedSite: WebSiteConfiguration
-        if site.provenance.snapshotTag == nil || site.provenance.commitHash == nil {
-            resolvedSite = WebSiteConfiguration(
-                baseURL: site.baseURL,
-                provenance: WebFooterProvenance.resolve(
-                    databasePath: databasePath,
-                    overrides: site.provenance
-                )
-            )
-        } else {
-            resolvedSite = site
-        }
         self.init(
             reader: CorpusReaderHandle(
                 databasePath: databasePath,
                 resourcesDirectory: resourcesDirectory,
                 maxReaders: maxReaders
             ),
-            site: resolvedSite
+            site: site
         )
     }
 
