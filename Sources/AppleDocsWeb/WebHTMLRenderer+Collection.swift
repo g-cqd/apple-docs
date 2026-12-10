@@ -9,7 +9,8 @@ import AppleDocsCore
 extension WebHTMLRenderer {
     static func renderCollectionPage(
         _ loaded: WebScopeGrouping.LoadedCollection,
-        baseURL: String? = nil
+        baseURL: String? = nil,
+        provenance: WebFooterProvenance = WebFooterProvenance()
     ) -> String {
         let root = loaded.root
         let showList = loaded.treeSrc == nil || isCuratedCollection(root)
@@ -37,6 +38,7 @@ extension WebHTMLRenderer {
             ogType: "website",
             mainClass: sidebarHTML.isEmpty ? "main-content listing" : "main-content has-sidebar listing",
             scripts: ["listing.js"],
+            provenance: provenance,
             body: body
         )
         // @dl:enable

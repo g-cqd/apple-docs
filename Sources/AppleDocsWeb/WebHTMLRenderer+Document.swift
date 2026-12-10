@@ -7,7 +7,11 @@ extension WebHTMLRenderer {
     /// Renders a `/docs/<key>/` (and `/doc/<key>`) page matching Bun's layout: breadcrumbs, `<article class="doc-article">`
     /// with structured DocC sections & `AemiLexers` syntax highlighting (or lazy framework tree `#tree-container`
     /// on top-level framework roots), JSON-LD structured data, plus `<aside class="doc-sidebar">`.
-    public static func renderDocumentPage(_ view: WebDocumentView, baseURL: String? = nil) -> String {
+    public static func renderDocumentPage(
+        _ view: WebDocumentView,
+        baseURL: String? = nil,
+        provenance: WebFooterProvenance = WebFooterProvenance()
+    ) -> String {
         var groups = WebLinkGroups(view.related)
         let built = buildArticleParts(view: view, groups: &groups)
         let relationships = groups.take(.relationships)
@@ -48,6 +52,7 @@ extension WebHTMLRenderer {
             headExtra: jsonLD.isEmpty ? mdAlt : "\(jsonLD)\n  \(mdAlt)",
             mainClass: mainClass,
             scripts: scripts,
+            provenance: provenance,
             body: body
         )
     }
@@ -112,7 +117,8 @@ extension WebHTMLRenderer {
         let mdContext = WebMarkdownBlockRenderer.Context(
             documentKey: view.key.rawValue,
             sourceURL: view.sourceURL,
-            referenceDefinitions: extraRefDefs
+            referenceDefinitions: extraRefDefs,
+            rewrittenLinks: view.rewrittenLinks
         )
         if let abstract = detail.document.abstract, !abstract.isEmpty {
             let trimmedAbs = abstract.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -158,7 +164,8 @@ extension WebHTMLRenderer {
             let structured = WebDocCRenderer.renderStructuredSection(
                 kind: section.kind,
                 heading: heading,
-                contentJSON: json
+                contentJSON: json,
+                rewrittenLinks: context.rewrittenLinks
             )
         {
             let label = heading ?? defaultSectionHeading(for: section.kind)

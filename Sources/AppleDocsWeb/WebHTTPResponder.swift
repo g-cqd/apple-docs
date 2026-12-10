@@ -42,13 +42,25 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         site: WebSiteConfiguration = WebSiteConfiguration(),
         maxReaders: Int = 4
     ) {
+        let resolvedSite: WebSiteConfiguration
+        if site.provenance.snapshotTag == nil || site.provenance.commitHash == nil {
+            resolvedSite = WebSiteConfiguration(
+                baseURL: site.baseURL,
+                provenance: WebFooterProvenance.resolve(
+                    databasePath: databasePath,
+                    overrides: site.provenance
+                )
+            )
+        } else {
+            resolvedSite = site
+        }
         self.init(
             reader: CorpusReaderHandle(
                 databasePath: databasePath,
                 resourcesDirectory: resourcesDirectory,
                 maxReaders: maxReaders
             ),
-            site: site
+            site: resolvedSite
         )
     }
 
@@ -119,8 +131,8 @@ public struct WebHTTPResponder: HTTPResponder, Sendable {
         )
     }
 
-    func notFoundPage(_ path: String) -> ServerResponse {
-        htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .notFound)
+    func notFoundPage(_ path: String, status: HTTPStatus = .notFound) -> ServerResponse {
+        htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path, provenance: site.provenance), status: status)
     }
 
     private func hardened(_ response: ServerResponse, cacheControl: String) -> ServerResponse {

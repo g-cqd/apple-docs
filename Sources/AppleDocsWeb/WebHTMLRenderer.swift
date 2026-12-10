@@ -33,36 +33,6 @@ public enum WebHTMLRenderer: Sendable {
         return out.isEmpty ? "section" : out
     }
 
-    /// The styled "Page not found" page served with `404`, pre-filling the search input with a humanized query.
-    public static func renderNotFoundPage(path: String) -> String {
-        let inferred = inferredSearchQuery(from: path)
-        let body = """
-            <h1>Page not found</h1>
-            <p class="not-found-lede">The page you tried to open isn’t in this corpus.</p>
-            <p class="not-found-meta">
-              <span class="not-found-meta__label">You requested:</span>
-              <code id="not-found-url">\(escapeHTML(path))</code>
-            </p>
-            <form class="not-found-search" role="search" action="/search" method="get">
-              <label for="not-found-q" class="not-found-search__label">Search the docs for the title you clicked on:</label>
-              <div class="not-found-search__row">
-                <input type="search" id="not-found-q" name="q" value="\(escapeHTML(inferred))" autocomplete="off" autofocus enterkeyhint="search">
-                <button type="submit">Search</button>
-              </div>
-            </form>
-            <p class="not-found-links">
-              Or jump to: <a href="/">home</a> · <a href="/search">search</a> · <a href="/fonts">fonts</a> · <a href="/symbols">symbols</a>
-            </p>
-            """
-        return page(
-            title: "Not Found — \(siteName)",
-            description: "The page you requested could not be found.",
-            robots: "noindex",
-            mainClass: "main-content not-found-page",
-            body: body
-        )
-    }
-
     /// Renders stored section Markdown (the converters' subset) to escaped HTML with `AemiLexers` code highlighting.
     public static func renderMarkdownFragment(_ markdown: String) -> String {
         WebMarkdownBlockRenderer.render(markdown)
@@ -80,6 +50,7 @@ public enum WebHTMLRenderer: Sendable {
         headExtra: String = "",
         mainClass: String = "main-content",
         scripts: [String] = [],
+        provenance: WebFooterProvenance = WebFooterProvenance(),
         body: String
     ) -> String {
         let desc = description.map { "\n  <meta name=\"description\" content=\"\(escapeHTML($0))\">" } ?? ""
@@ -120,7 +91,7 @@ public enum WebHTMLRenderer: Sendable {
             \(body)
             </main>
             <footer class="site-footer">
-              <p>Built by <a href="https://github.com/g-cqd" rel="noopener noreferrer">@g-cqd</a> &middot; based on <a href="https://developer.apple.com" rel="noopener noreferrer">Apple Developer Documentation</a> &middot; <a href="/llms.txt">llms.txt</a> &middot; <a href="/.well-known/mcp/server-card.json">MCP</a> &middot; <a href="/.well-known/agent-skills/index.json">Agent Skills</a></p>
+              <p>\(provenance.renderFooterParagraphHTML())</p>
             </footer>
             \(scriptTags)
             </body>
@@ -218,16 +189,5 @@ public enum WebHTMLRenderer: Sendable {
             }
         }
         return out.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    }
-
-    private static func inferredSearchQuery(from rawPath: String) -> String {
-        var path = rawPath.split(separator: "?", maxSplits: 1).first.map(String.init) ?? rawPath
-        while path.hasPrefix("/") { path.removeFirst() }
-        while path.hasSuffix("/") { path.removeLast() }
-        if path.hasPrefix("docs/") { path = String(path.dropFirst(5)) }
-        if path.hasPrefix("doc/") { path = String(path.dropFirst(4)) }
-        let segs = path.split(separator: "/").suffix(2).map(String.init)
-        let decoded = segs.joined(separator: " ").removingPercentEncoding ?? segs.joined(separator: " ")
-        return humanizeSlug(decoded)
     }
 }

@@ -72,10 +72,17 @@ public enum StaticSiteBuilder: Sendable {
         outputDirectory: String,
         options: Options = Options()
     ) async throws -> BuildReport {
+        let resolvedSite =
+            options.site.provenance.snapshotTag == nil || options.site.provenance.commitHash == nil
+            ? WebSiteConfiguration(
+                baseURL: options.site.baseURL,
+                provenance: WebFooterProvenance.resolve(databasePath: databasePath, overrides: options.site.provenance)
+            )
+            : options.site
         let output = try StaticSiteOutput(
             outputDirectory: outputDirectory,
             markerFileName: markerFileName,
-            site: options.site,
+            site: resolvedSite,
             precompress: options.precompress
         )
         do {

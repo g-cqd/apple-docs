@@ -12,7 +12,8 @@ extension WebHTMLRenderer {
         scope: String,
         symbols: [PublicSFSymbol],
         publicCount: Int? = nil,
-        privateCount: Int? = nil
+        privateCount: Int? = nil,
+        provenance: WebFooterProvenance = .init()
     ) -> String {
         let pub = publicCount ?? symbols.filter { $0.scope == "public" }.count
         let priv = privateCount ?? symbols.filter { $0.scope == "private" }.count
@@ -70,13 +71,16 @@ extension WebHTMLRenderer {
                 "Browse, search, and download SF Symbols. Customize size and colors before exporting SVG or PNG.",
             mainClass: "main-content symbols-page",
             scripts: ["symbols-page.js"],
+            provenance: provenance,
             body: body
         )
     }
 
     /// Renders `/fonts` matching Bun's interactive Apple Fonts previewer (`fonts-page.js` + `/api/fonts/faces.css`,
     /// sample text / size / weight / italic / optical style controls, family ZIP downloads, and `<script id="fonts-data">`).
-    public static func renderFontsPage(families: [PublicAppleFontFamily]) -> String {
+    public static func renderFontsPage(families: [PublicAppleFontFamily], provenance: WebFooterProvenance = .init())
+        -> String
+    {
         let familiesJSON = encodeFontsJSON(families).replacing("<", with: "\\u003c")
         let cards = families.map(renderFontFamilyCard).joined(separator: "\n")
         let body = """
@@ -94,6 +98,7 @@ extension WebHTMLRenderer {
             headExtra: #"<link rel="stylesheet" href="/api/fonts/faces.css">"#,
             mainClass: "main-content fonts-page",
             scripts: ["fonts-page.js"],
+            provenance: provenance,
             body: body
         )
     }

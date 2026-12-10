@@ -13,7 +13,7 @@ extension WebHTTPResponder {
         let path = target.path
         do {
             switch path {
-                case "/", "/index.html", "/index.md":
+                case "/", "/index.html", "/index.md", "/docs", "/docs/":
                     let roots = try await reader.withStore { try CorpusQueryService.listFrameworks(on: $0) }
                     if prefersMarkdown || path == "/index.md" {
                         let md = WebAgentReadiness.renderRootLLMsTxt(frameworks: roots, baseURL: site.baseURL)
@@ -25,7 +25,10 @@ extension WebHTTPResponder {
                             negotiated: path != "/index.md"
                         )
                     }
-                    return htmlResponse(WebHTMLRenderer.renderIndexPage(frameworks: roots), varyAccept: true)
+                    return htmlResponse(
+                        WebHTMLRenderer.renderIndexPage(frameworks: roots, provenance: site.provenance),
+                        varyAccept: true
+                    )
                 case "/search":
                     return try await searchPage(query: target.query, prefersMarkdown: prefersMarkdown)
                 case "/symbols":
@@ -50,7 +53,7 @@ extension WebHTTPResponder {
                     return notFoundPage(path)
             }
         } catch {
-            return htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .internalServerError)
+            return notFoundPage(path, status: .internalServerError)
         }
     }
 
@@ -90,7 +93,8 @@ extension WebHTTPResponder {
                 scope: scope,
                 symbols: symbols,
                 publicCount: pubCount,
-                privateCount: privCount
+                privateCount: privCount,
+                provenance: site.provenance
             ),
             varyAccept: true
         )
@@ -109,7 +113,10 @@ extension WebHTTPResponder {
                 "# Apple Fonts\n\n\(families.count) official font families indexed.\n\nAPI: `GET \(base)/api/fonts`\n\n\(list)\n"
             return markdownResponse(md, canonicalPath: "/fonts", title: "Apple Fonts", negotiated: true)
         }
-        return htmlResponse(WebHTMLRenderer.renderFontsPage(families: families), varyAccept: true)
+        return htmlResponse(
+            WebHTMLRenderer.renderFontsPage(families: families, provenance: site.provenance),
+            varyAccept: true
+        )
     }
 
     private func searchPage(query: [String: String], prefersMarkdown: Bool) async throws -> ServerResponse {
@@ -121,7 +128,10 @@ extension WebHTTPResponder {
                     "# Search Documentation\n\nUse `GET \(WebAgentReadiness.normalizedBase(site.baseURL))/.well-known/search?q=<query>` for Markdown search results.\n"
                 return markdownResponse(md, canonicalPath: "/search", title: "Search", negotiated: true)
             }
-            return htmlResponse(WebHTMLRenderer.renderSearchPage(query: "", results: []), varyAccept: true)
+            return htmlResponse(
+                WebHTMLRenderer.renderSearchPage(query: "", results: [], provenance: site.provenance),
+                varyAccept: true
+            )
         }
         let request = CorpusSearchRequest(
             query: text,
@@ -148,7 +158,10 @@ extension WebHTTPResponder {
                 negotiated: true
             )
         }
-        return htmlResponse(WebHTMLRenderer.renderSearchPage(query: text, results: results), varyAccept: true)
+        return htmlResponse(
+            WebHTMLRenderer.renderSearchPage(query: text, results: results, provenance: site.provenance),
+            varyAccept: true
+        )
     }
 
     private func documentOrMarkdownPage(
@@ -168,7 +181,7 @@ extension WebHTTPResponder {
         if explicitDotMD { rawKey = rawKey.dropLast(".md".count) }
         guard let resolved = try await resolveRequestedKey(rawKey: rawKey) else { return notFoundPage(path) }
         guard let key = try? DocumentKey(resolved) else {
-            return htmlResponse(WebHTMLRenderer.renderNotFoundPage(path: path), status: .badRequest)
+            return notFoundPage(path, status: .badRequest)
         }
         if explicitIndexMD || explicitDotMD || prefersMarkdown {
             return try await renderDocumentOrRootMarkdown(
@@ -178,12 +191,18 @@ extension WebHTTPResponder {
             )
         }
         if !key.rawValue.contains("/"), let loaded = try await loadRootCollectionIfPresent(slug: key.rawValue) {
-            return htmlResponse(WebHTMLRenderer.renderCollectionPage(loaded, baseURL: site.baseURL), varyAccept: true)
+            return htmlResponse(
+                WebHTMLRenderer.renderCollectionPage(loaded, baseURL: site.baseURL, provenance: site.provenance),
+                varyAccept: true
+            )
         }
         guard let view = try await reader.withStore({ try WebDocumentView.load(key: key, store: $0) }) else {
             return notFoundPage(path)
         }
-        return htmlResponse(WebHTMLRenderer.renderDocumentPage(view, baseURL: site.baseURL), varyAccept: true)
+        return htmlResponse(
+            WebHTMLRenderer.renderDocumentPage(view, baseURL: site.baseURL, provenance: site.provenance),
+            varyAccept: true
+        )
     }
 
     private func resolveRequestedKey(rawKey: Substring) async throws -> String? {

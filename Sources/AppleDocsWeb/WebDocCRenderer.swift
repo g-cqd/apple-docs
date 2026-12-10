@@ -74,28 +74,49 @@ enum WebDocCRenderer {
     /// Renders a structured section (`parameters`, `properties`, `rest_endpoint`, `rest_parameters`,
     /// `rest_responses`, `possible_values`, `discussion`) from `contentJSON`, returning `nil` if
     /// the section should fall back to Markdown rendering.
-    static func renderStructuredSection(kind: String, heading: String?, contentJSON: String) -> String? {
+    static func renderStructuredSection(
+        kind: String,
+        heading: String?,
+        contentJSON: String,
+        rewrittenLinks: [String: String] = [:]
+    ) -> String? {
         guard let root = try? AemiJSON.parse(Array(contentJSON.utf8)).root,
             let items = root.array, !items.isEmpty
         else { return nil }
         switch kind {
             case "parameters":
-                return renderParameters(items)
+                return renderParameters(items, rewrittenLinks: rewrittenLinks)
             case "properties":
-                return renderProperties(items, heading: heading ?? "Properties")
+                return renderNamedFieldTable(
+                    items,
+                    heading: heading ?? "Properties",
+                    tableClass: "properties-table",
+                    showOptionalBadge: false,
+                    rewrittenLinks: rewrittenLinks
+                )
             case "rest_endpoint":
                 return renderRestEndpoint(items, heading: heading ?? "URL")
             case "rest_parameters":
-                return renderRestParameters(items, heading: heading ?? "Parameters")
+                return renderNamedFieldTable(
+                    items,
+                    heading: heading ?? "Parameters",
+                    tableClass: "params-table",
+                    showOptionalBadge: true,
+                    rewrittenLinks: rewrittenLinks
+                )
             case "rest_responses":
-                return renderRestResponses(items, heading: heading ?? "Response Codes")
+                return renderRestResponses(items, heading: heading ?? "Response Codes", rewrittenLinks: rewrittenLinks)
             case "possible_values":
-                return renderPossibleValues(items, heading: heading ?? "Possible Values")
+                return renderPossibleValues(
+                    items,
+                    heading: heading ?? "Possible Values",
+                    rewrittenLinks: rewrittenLinks
+                )
             case "discussion":
                 guard items.allSatisfy({ $0["type"].string != nil }) else { return nil }
                 let label = heading ?? "Overview"
                 let filtered = skipDuplicateHeading(items, heading: label)
-                let body = renderBlocks(filtered, depth: 0)
+                let body = renderBlocks(filtered, depth: 0, rewrittenLinks: rewrittenLinks)
                 guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
                 return
                     "<section id=\"\(WebHTMLRenderer.slugify(label))\"><h2>\(WebHTMLRenderer.escapeHTML(label))</h2>\(body)</section>"
@@ -103,102 +124,6 @@ enum WebDocCRenderer {
                 return nil
         // @dl:disable -- DocC properties, REST, response, and possible-value HTML tables
         }
-    }
-
-    private static func renderParameters(_ items: [JSON]) -> String {
-        let rows = items.map { item -> String in
-            let name = WebHTMLRenderer.escapeHTML(item["name"].string ?? "Value")
-            let body = renderBlocks(item["content"].array ?? [], depth: 0)
-            return "<li><strong>\(name)</strong>: \(body)</li>"
-        }
-        return "<section id=\"parameters\"><h2>Parameters</h2><ul>\(rows.joined())</ul></section>"
-    }
-
-    private static func renderProperties(_ items: [JSON], heading: String) -> String {
-        renderNamedFieldTable(items, heading: heading, tableClass: "properties-table", showOptionalBadge: false)
-    }
-
-    private static func renderRestParameters(_ items: [JSON], heading: String) -> String {
-        renderNamedFieldTable(items, heading: heading, tableClass: "params-table", showOptionalBadge: true)
-    }
-
-    private static func renderNamedFieldTable(
-        _ items: [JSON],
-        heading: String,
-        tableClass: String,
-        showOptionalBadge: Bool
-    ) -> String {
-        let rows = items.map { item -> String in
-            let name = WebHTMLRenderer.escapeHTML(item["name"].string ?? "")
-            let badge: String
-            if item["required"].bool == true {
-                badge = " <span class=\"badge badge-required\">Required</span>"
-            } else if showOptionalBadge {
-                badge = " <span class=\"badge badge-optional\">Optional</span>"
-            } else {
-                badge = ""
-            }
-            let typeHTML = renderTypeTokens(item["type"].array ?? [])
-            let desc = renderBlocks(item["content"].array ?? [], depth: 0)
-            return "<tr><td><code>\(name)</code>\(badge)</td><td>\(typeHTML)</td><td>\(desc)</td></tr>"
-        }
-        let id = WebHTMLRenderer.slugify(heading)
-        return
-            "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<table class=\"\(tableClass)\"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>"
-            + "<tbody>\(rows.joined())</tbody></table></section>"
-    }
-
-    private static func renderRestEndpoint(_ tokens: [JSON], heading: String) -> String {
-        let spans = tokens.map { token -> String in
-            let text = WebHTMLRenderer.escapeHTML(token["text"].string ?? "")
-            switch token["kind"].string {
-                case "method": return "<span class=\"rest-method\">\(text)</span>"
-                case "baseURL": return "<span class=\"rest-base-url\">\(text)</span>"
-                case "path": return "<span class=\"rest-path\">\(text)</span>"
-                case "parameter": return "<span class=\"rest-param\">\(text)</span>"
-                default: return text
-            }
-        }
-        let id = WebHTMLRenderer.slugify(heading)
-        return
-            "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<pre class=\"rest-endpoint\"><code>\(spans.joined())</code></pre></section>"
-    }
-
-    private static func renderRestResponses(_ items: [JSON], heading: String) -> String {
-        let rows = items.map { item -> String in
-            let status = WebHTMLRenderer.escapeHTML(
-                item["status"].int.map(String.init) ?? item["status"].string ?? ""
-            )
-            let reason = WebHTMLRenderer.escapeHTML(item["reason"].string ?? "")
-            let mime =
-                item["mimeType"].string
-                .map {
-                    "<div class=\"rest-mime\">Content-Type: \(WebHTMLRenderer.escapeHTML($0))</div>"
-                } ?? ""
-            let typeHTML = renderTypeTokens(item["type"].array ?? [])
-            let desc = renderBlocks(item["content"].array ?? [], depth: 0)
-            return
-                "<tr><td><strong>\(status)</strong></td><td>\(reason)\(mime)</td><td>\(typeHTML)</td><td>\(desc)</td></tr>"
-        }
-        let id = WebHTMLRenderer.slugify(heading)
-        return
-            "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<table class=\"responses-table\"><thead><tr><th>Status</th><th>Reason</th><th>Type</th><th>Description</th></tr></thead>"
-            + "<tbody>\(rows.joined())</tbody></table></section>"
-    }
-
-    private static func renderPossibleValues(_ items: [JSON], heading: String) -> String {
-        let rows = items.map { item -> String in
-            let name = WebHTMLRenderer.escapeHTML(item["name"].string ?? "")
-            let desc = renderBlocks(item["content"].array ?? [], depth: 0)
-            return "<dt><code>\(name)</code></dt><dd>\(desc)</dd>"
-        }
-        let id = WebHTMLRenderer.slugify(heading)
-        return
-            "<section id=\"\(id)\"><h2>\(WebHTMLRenderer.escapeHTML(heading))</h2>"
-            + "<dl class=\"possible-values\">\(rows.joined())</dl></section>"
     }
 
     static func renderTypeTokens(_ tokens: [JSON]) -> String {

@@ -28,6 +28,8 @@ public struct WebDocumentView: Sendable {
     public let frameworkName: String
     /// Resolved fallback reference-link definitions (e.g. `[SE-0300]: /docs/swift-evolution/0300-continuation/`) for legacy DB rows.
     public let resolvedReferenceDefinitions: String
+    /// Corpus-verified internal link rewrites (`[normalizedBaseURL: "/docs/<canonicalKey>/"]`).
+    public let rewrittenLinks: [String: String]
 
     /// Returns a copy carrying `frameworkTreeSrc` (for lazy interactive tree rendering on framework roots).
     public func withFrameworkTreeSrc(_ treeSrc: String?) -> WebDocumentView {
@@ -44,7 +46,8 @@ public struct WebDocumentView: Sendable {
             children: children,
             frameworkTreeSrc: treeSrc,
             frameworkName: frameworkName,
-            resolvedReferenceDefinitions: resolvedReferenceDefinitions
+            resolvedReferenceDefinitions: resolvedReferenceDefinitions,
+            rewrittenLinks: rewrittenLinks
         )
     }
 
@@ -74,8 +77,18 @@ public struct WebDocumentView: Sendable {
             document == nil ? [] : try CorpusQueryService.relatedDocuments(forKey: key, on: store.connection)
         let linked = Set(related.map(\.path))
         let children = try CorpusQueryService.childDocuments(of: key, on: store.connection)
+        let markdownTexts =
+            records.compactMap(\.contentText)
+            + (document?.abstractText.map { [$0] } ?? [])
         let resolvedRefs = try resolveMissingProposalReferences(
-            in: records.compactMap(\.contentText),
+            in: markdownTexts,
+            on: store.connection
+        )
+        let rewrittenLinks = try WebCorpusLinkRewriter.buildRewriteMap(
+            markdownTexts: markdownTexts + (resolvedRefs.isEmpty ? [] : [resolvedRefs]),
+            jsonTexts: records.compactMap(\.contentJSON),
+            sourceURL: document?.url,
+            documentKey: key.rawValue,
             on: store.connection
         )
         var frameworkName = framework?.displayName ?? slug
@@ -101,7 +114,8 @@ public struct WebDocumentView: Sendable {
             children: children.filter { !linked.contains($0.path) },
             frameworkTreeSrc: nil,
             frameworkName: frameworkName,
-            resolvedReferenceDefinitions: resolvedRefs
+            resolvedReferenceDefinitions: resolvedRefs,
+            rewrittenLinks: rewrittenLinks
         )
     }
 

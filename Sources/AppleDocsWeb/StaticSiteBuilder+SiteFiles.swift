@@ -17,9 +17,7 @@ extension StaticSiteBuilder {
         func write(_ text: String, _ path: String) throws { try output.write(Array(text.utf8), to: path) }
         func page(_ html: String, _ path: String) throws { try output.writeHTML(html, to: path) }
 
-        try page(WebHTMLRenderer.renderIndexPage(frameworks: plan.frameworks), "index.html")
-        try page(WebHTMLRenderer.renderNotFoundPage(path: "this address"), "404.html")
-        try page(WebHTMLRenderer.renderStaticSearchPage(indexPath: "/search/title-index.json"), "search/index.html")
+        try writeCoreHTMLPages(plan: plan, output: output, page: page)
         try write(
             try StaticSearchIndex.build(keys: exportedKeys, databasePath: databasePath),
             "search/title-index.json"
@@ -105,8 +103,30 @@ extension StaticSiteBuilder {
             try output.write(Array(svg.utf8), to: "symbols/\(symbol.scope)/\(symbol.name).svg")
             rendered.append(symbol)
         }
-        let symbolsPage = WebHTMLRenderer.renderSymbolsPage(query: "", scope: "public", symbols: rendered)
+        let symbolsPage = WebHTMLRenderer.renderSymbolsPage(
+            query: "",
+            scope: "public",
+            symbols: rendered,
+            provenance: output.site.provenance
+        )
         try output.writeHTML(symbolsPage, to: "symbols/index.html")
-        try output.writeHTML(WebHTMLRenderer.renderFontsPage(families: families), to: "fonts/index.html")
+        try output.writeHTML(
+            WebHTMLRenderer.renderFontsPage(families: families, provenance: output.site.provenance),
+            to: "fonts/index.html"
+        )
+    }
+
+    private static func writeCoreHTMLPages(
+        plan: ExportPlan,
+        output: StaticSiteOutput,
+        page: (String, String) throws -> Void
+    ) throws {
+        let prov = output.site.provenance
+        try page(WebHTMLRenderer.renderIndexPage(frameworks: plan.frameworks, provenance: prov), "index.html")
+        try page(WebHTMLRenderer.renderNotFoundPage(path: "this address", provenance: prov), "404.html")
+        try page(
+            WebHTMLRenderer.renderStaticSearchPage(indexPath: "/search/title-index.json", provenance: prov),
+            "search/index.html"
+        )
     }
 }

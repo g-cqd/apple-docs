@@ -22,11 +22,19 @@ enum WebMarkdownBlockRenderer {
         /// Document-wide Markdown reference link definitions (`[id]: url`) collected across all sections so
         /// `[upcoming features][SE-0362]` in section 1 resolves when `[SE-0362]: https://…` is in section 10.
         let referenceDefinitions: String
+        /// Corpus-verified internal link rewrites (`[normalizedBaseURL: "/docs/<canonicalKey>/"]`).
+        let rewrittenLinks: [String: String]
 
-        init(documentKey: String? = nil, sourceURL: String? = nil, referenceDefinitions: String = "") {
+        init(
+            documentKey: String? = nil,
+            sourceURL: String? = nil,
+            referenceDefinitions: String = "",
+            rewrittenLinks: [String: String] = [:]
+        ) {
             self.documentKey = documentKey
             self.sourceURL = sourceURL
             self.referenceDefinitions = referenceDefinitions
+            self.rewrittenLinks = rewrittenLinks
         }
 
         static let none = Self()

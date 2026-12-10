@@ -1,9 +1,13 @@
 public import AppleDocsOutput
+import Foundation
 
 extension WebHTMLRenderer {
     /// Renders the landing page matching Bun's `index-page.js`: frameworks grouped by kind,
     /// Design section extras (`/fonts`, `/symbols`), sidebar TOC, and `listing.js` filter controls.
-    public static func renderIndexPage(frameworks: [PublicFrameworkSummary]) -> String {
+    public static func renderIndexPage(
+        frameworks: [PublicFrameworkSummary],
+        provenance: WebFooterProvenance = WebFooterProvenance()
+    ) -> String {
         var order: [String] = []
         var groups: [String: [(href: String, label: String, count: Int?)]] = [:]
         for item in frameworks {
@@ -54,6 +58,7 @@ extension WebHTMLRenderer {
             description: "Apple developer documentation, indexed locally.",
             mainClass: mainClass,
             scripts: ["listing.js"],
+            provenance: provenance,
             body: body
         )
     }
@@ -61,7 +66,11 @@ extension WebHTMLRenderer {
     /// Renders `/search` matching Bun's `search.js` (full filter form: framework, kind, language,
     /// platforms, min OS versions, WWDC year/track, fuzzy/deep toggles, live `search-page.js`,
     /// plus server-rendered initial results when `query` is provided so no-JS & SEO work immediately).
-    public static func renderSearchPage(query: String, results: [PublicSearchResult]) -> String {
+    public static func renderSearchPage(
+        query: String,
+        results: [PublicSearchResult],
+        provenance: WebFooterProvenance = WebFooterProvenance()
+    ) -> String {
         let initialResults = renderInitialSearchResults(query: query, results: results)
         let body = """
             <h1>Search Documentation</h1>
@@ -83,6 +92,7 @@ extension WebHTMLRenderer {
             description: "Search Apple developer documentation with filters.",
             mainClass: "main-content search-page",
             scripts: ["search-page.js"],
+            provenance: provenance,
             body: body
         )
     }
@@ -150,7 +160,10 @@ extension WebHTMLRenderer {
         """
 
     /// Renders the static-export `/search` page with client-side search index hook.
-    public static func renderStaticSearchPage(indexPath: String) -> String {
+    public static func renderStaticSearchPage(
+        indexPath: String,
+        provenance: WebFooterProvenance = WebFooterProvenance()
+    ) -> String {
         let body = """
             <h1>Search Documentation</h1>
             <form class="search-form" action="/search" method="get" role="search">\
@@ -162,7 +175,52 @@ extension WebHTMLRenderer {
             title: "Search — \(siteName)",
             mainClass: "main-content search-page",
             scripts: ["app.js"],
+            provenance: provenance,
             body: body
         )
+    }
+
+    /// The styled "Page not found" page served with `404`, pre-filling the search input with a humanized query.
+    public static func renderNotFoundPage(path: String, provenance: WebFooterProvenance = WebFooterProvenance())
+        -> String
+    {
+        let inferred = inferredSearchQuery(from: path)
+        let body = """
+            <h1>Page not found</h1>
+            <p class="not-found-lede">The page you tried to open isn’t in this corpus.</p>
+            <p class="not-found-meta">
+              <span class="not-found-meta__label">You requested:</span>
+              <code id="not-found-url">\(escapeHTML(path))</code>
+            </p>
+            <form class="not-found-search" role="search" action="/search" method="get">
+              <label for="not-found-q" class="not-found-search__label">Search the docs for the title you clicked on:</label>
+              <div class="not-found-search__row">
+                <input type="search" id="not-found-q" name="q" value="\(escapeHTML(inferred))" autocomplete="off" autofocus enterkeyhint="search">
+                <button type="submit">Search</button>
+              </div>
+            </form>
+            <p class="not-found-links">
+              Or jump to: <a href="/">home</a> · <a href="/search">search</a> · <a href="/fonts">fonts</a> · <a href="/symbols">symbols</a>
+            </p>
+            """
+        return page(
+            title: "Not Found — \(siteName)",
+            description: "The page you requested could not be found.",
+            robots: "noindex",
+            mainClass: "main-content not-found-page",
+            provenance: provenance,
+            body: body
+        )
+    }
+
+    private static func inferredSearchQuery(from rawPath: String) -> String {
+        var path = rawPath.split(separator: "?", maxSplits: 1).first.map(String.init) ?? rawPath
+        while path.hasPrefix("/") { path.removeFirst() }
+        while path.hasSuffix("/") { path.removeLast() }
+        if path.hasPrefix("docs/") { path = String(path.dropFirst(5)) }
+        if path.hasPrefix("doc/") { path = String(path.dropFirst(4)) }
+        let segs = path.split(separator: "/").suffix(2).map(String.init)
+        let decoded = segs.joined(separator: " ").removingPercentEncoding ?? segs.joined(separator: " ")
+        return humanizeSlug(decoded)
     }
 }

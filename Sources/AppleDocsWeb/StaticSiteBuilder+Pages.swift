@@ -81,7 +81,11 @@ extension StaticSiteBuilder {
                     continue
                 }
                 try output.writeHTML(
-                    WebHTMLRenderer.renderDocumentPage(view, baseURL: output.site.baseURL),
+                    WebHTMLRenderer.renderDocumentPage(
+                        view,
+                        baseURL: output.site.baseURL,
+                        provenance: output.site.provenance
+                    ),
                     to: "docs/\(WebDocPath.safeKey(key.rawValue))/index.html"
                 )
                 exported.append(key.rawValue)
@@ -107,7 +111,11 @@ extension StaticSiteBuilder {
             return false
         }
         try output.writeHTML(
-            WebHTMLRenderer.renderCollectionPage(loaded, baseURL: output.site.baseURL),
+            WebHTMLRenderer.renderCollectionPage(
+                loaded,
+                baseURL: output.site.baseURL,
+                provenance: output.site.provenance
+            ),
             to: "docs/\(WebDocPath.safeKey(slug))/index.html"
         )
         return true

@@ -6,10 +6,17 @@ public struct WebSiteConfiguration: Hashable, Sendable {
     public let baseURL: String
     /// The path the site is mounted under (`/apple-docs` for `https://host/apple-docs`), empty at the root.
     public let basePath: String
+    /// Build date, snapshot tag, macOS version, and commit hash rendered in the site footer.
+    public let provenance: WebFooterProvenance
 
-    /// - Parameter baseURL: an `http(s)://` origin (optionally with a path prefix); anything else falls back
-    ///   to `http://127.0.0.1:3134` so sitemaps never carry attacker-chosen schemes.
-    public init(baseURL: String = "http://127.0.0.1:3134") {
+    /// - Parameters:
+    ///   - baseURL: an `http(s)://` origin (optionally with a path prefix); anything else falls back
+    ///     to `http://127.0.0.1:3134` so sitemaps never carry attacker-chosen schemes.
+    ///   - provenance: Build date, snapshot tag, macOS version, and commit hash rendered in the footer.
+    public init(
+        baseURL: String = "http://127.0.0.1:3134",
+        provenance: WebFooterProvenance = WebFooterProvenance()
+    ) {
         var trimmed = Substring(baseURL)
         while trimmed.hasSuffix("/") { trimmed = trimmed.dropLast() }
         let lowered = trimmed.lowercased()
@@ -18,6 +25,7 @@ public struct WebSiteConfiguration: Hashable, Sendable {
             && !trimmed.contains(where: { $0.isWhitespace || "<>\"'?#&\\".contains($0) })
         self.baseURL = valid ? String(trimmed) : "http://127.0.0.1:3134"
         self.basePath = Self.path(of: self.baseURL)
+        self.provenance = provenance
     }
 
     /// Rewrites every root-relative URL attribute (`href="/…"`, `src="/…"`, `action="/…"`, `data-tree-src="/…"`)
