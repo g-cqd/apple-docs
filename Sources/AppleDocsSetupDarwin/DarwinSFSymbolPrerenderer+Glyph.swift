@@ -57,7 +57,13 @@ import Foundation
                         do {
                             let svg = try SymbolPDFToSVG.convert(
                                 bytes,
-                                options: SymbolPDFToSVG.RenderOptions(name: name, pointSize: 128, color: "#000000")
+                                options: SymbolPDFToSVG.RenderOptions(
+                                    name: name,
+                                    weight: variant.weight,
+                                    scale: variant.scale,
+                                    pointSize: 128,
+                                    color: "currentColor"
+                                )
                             )
                             try Data(svg.utf8).write(to: URL(fileURLWithPath: target), options: .atomic)
                             local.rendered += 1

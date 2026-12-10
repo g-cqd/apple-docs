@@ -62,4 +62,26 @@ public struct ConvertedDocument: Hashable, Sendable {
             currentBlocks.removeAll(keepingCapacity: true)
         }
     }
+
+    /// Constructs a canonical ``DocumentRecord`` from converted headings and metadata.
+    public static func makeRecord(
+        key: DocumentKey,
+        sourceType: SourceKind,
+        title: String,
+        url: String?,
+        abstractText: String?,
+        headings: [String]
+    ) -> DocumentRecord {
+        let joinedHeadings = headings.filter { !$0.isEmpty }.joined(separator: "\n")
+        return DocumentRecord(
+            key: key,
+            sourceType: sourceType,
+            title: title,
+            framework: key.rootSlug,
+            url: url,
+            abstractText: abstractText,
+            headings: joinedHeadings.isEmpty ? nil : joinedHeadings,
+            urlDepth: max(0, key.rawValue.split(separator: "/").count - 1)
+        )
+    }
 }

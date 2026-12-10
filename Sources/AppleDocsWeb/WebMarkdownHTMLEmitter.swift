@@ -19,6 +19,7 @@ struct WebMarkdownHTMLEmitter {
     var images: [(destination: String, title: String?, alt: String)] = []
     var imageDepth = 0
     var tableBodyOpen = false
+    var pendingOrderedList = false
     var blockquoteIsAsideStack: [Bool] = []
     var awaitingAsideCheck = false
 
@@ -55,7 +56,15 @@ struct WebMarkdownHTMLEmitter {
         return ListFlags(rawValue: stack[stack.count - 2].payload).contains(.tight)
     }
 
+    private mutating func flushPendingOrderedList() {
+        if pendingOrderedList {
+            out += "<ol>"
+            pendingOrderedList = false
+        }
+    }
+
     private mutating func enter(_ node: MarkdownNode) {
+        flushPendingOrderedList()
         flushPendingLink(for: .enter(node))
         switch node.kind {
             case .paragraph:
@@ -67,7 +76,11 @@ struct WebMarkdownHTMLEmitter {
                 blockquoteIsAsideStack.append(false)
                 out += "<blockquote>"
             case .list:
-                out += ListFlags(rawValue: node.payload).contains(.ordered) ? "<ol>" : "<ul>"
+                if ListFlags(rawValue: node.payload).contains(.ordered) {
+                    pendingOrderedList = true
+                } else {
+                    out += "<ul>"
+                }
             case .listItem:
                 out += "<li>"
             case .codeBlock:
@@ -105,6 +118,7 @@ struct WebMarkdownHTMLEmitter {
     }
 
     private mutating func exit(_ node: MarkdownNode) {
+        flushPendingOrderedList()
         flushPendingLink(for: .exit(node))
         if !stack.isEmpty { stack.removeLast() }
         switch node.kind {
@@ -142,6 +156,14 @@ struct WebMarkdownHTMLEmitter {
     }
 
     private mutating func leaf(_ node: MarkdownNode) {
+        if node.kind == .listStart {
+            if pendingOrderedList {
+                out += node.value != 1 ? "<ol start=\"\(node.value)\">" : "<ol>"
+                pendingOrderedList = false
+            }
+            return
+        }
+        flushPendingOrderedList()
         flushPendingLink(for: .leaf(node))
         let parent = stack.last?.kind
         switch node.kind {

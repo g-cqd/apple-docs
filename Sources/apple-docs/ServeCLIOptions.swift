@@ -43,6 +43,27 @@ struct ServeCLIOptions: ParsableArguments {
         help: "Bounded waiting queue depth for load shedding when --max-inflight is set."
     )
     var maxQueue = 0
+    @Option(
+        name: .long,
+        help: "Path to a PEM certificate chain file to enable native TLS 1.3 (HTTP/2 + HTTP/3)."
+    )
+    var tlsCert: String?
+    @Option(
+        name: .long,
+        help: "Path to an unencrypted PEM private key file paired with --tls-cert."
+    )
+    var tlsKey: String?
+    @Flag(
+        name: .long,
+        inversion: .prefixedNo,
+        help: "Serve HTTP/3 over QUIC alongside TLS HTTP/1.1 + HTTP/2 (default: enabled when TLS is configured)."
+    )
+    var http3 = true
+    @Flag(
+        name: .long,
+        help: "Require post-quantum hybrid key exchange (X25519MLKEM768) for TLS 1.3 / QUIC handshakes."
+    )
+    var postQuantumOnly = false
 
     var resolvedDatabasePath: String {
         db ?? CorpusPaths.defaultDatabasePath()
@@ -52,14 +73,25 @@ struct ServeCLIOptions: ParsableArguments {
         max(1, min(readers ?? (highMemory ? 12 : 8), 64))
     }
 
-    var serverOptions: PlatformHTTPServer.Options {
-        PlatformHTTPServer.Options(
+    func makeServerOptions() throws -> PlatformHTTPServer.Options {
+        var options = PlatformHTTPServer.Options(
             rateLimitPerMinute: max(0, rateLimit),
             trustCloudflareIP: trustCloudflareIP,
             exposeMetrics: metrics ?? PlatformHTTPServer.isLoopback(host),
             responseCacheBytes: max(0, (cacheMB ?? 0) * 1_048_576),
             maxInflight: max(0, maxInflight),
-            maxQueue: max(0, maxQueue)
+            maxQueue: max(0, maxQueue),
+            enableHTTP3: http3
         )
+        if let cert = tlsCert, let key = tlsKey {
+            options.tls = try PlatformHTTPServer.loadPEMTLS(
+                certificatePath: cert,
+                privateKeyPath: key,
+                postQuantumOnly: postQuantumOnly
+            )
+        } else if tlsCert != nil || tlsKey != nil {
+            throw ValidationError("Both --tls-cert and --tls-key must be supplied together.")
+        }
+        return options
     }
 }

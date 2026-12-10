@@ -15,7 +15,11 @@ public enum MarkdownDocumentConverter: Sendable {
         fallbackTitle: String,
         url: String? = nil
     ) -> ConvertedDocument {
-        let parsed = MarkdownParser.parse(bytes, extensions: [.github, .frontMatter])
+        let rawString = String(decoding: bytes, as: UTF8.self)
+        let cleaned = MarkdownSanitizer.stripDocCDirectiveBlocks(
+            MarkdownSanitizer.stripHTMLCommentsOutsideFences(rawString)
+        )
+        let parsed = MarkdownParser.parse(Array(cleaned.utf8), extensions: [.github, .frontMatter])
         let source = parsed.source
 
         var title: String?
@@ -41,24 +45,23 @@ public enum MarkdownDocumentConverter: Sendable {
             }
             let trimmed = trimASCII(slice)
             guard !trimmed.isEmpty else { continue }
-            if abstractText == nil, block.node.kind == .paragraph {
-                abstractText = trimmed
+            if abstractText == nil, block.node.kind == .paragraph,
+                let cleanAbstract = MarkdownSanitizer.extractPlainAbstract(trimmed)
+            {
+                abstractText = cleanAbstract
             }
             builder.appendBlock(trimmed)
         }
 
         let sections = builder.finish()
         let resolvedTitle = (title?.isEmpty == false) ? (title ?? fallbackTitle) : fallbackTitle
-        let headings = sections.compactMap(\.heading).filter { !$0.isEmpty }.joined(separator: "\n")
-        let document = DocumentRecord(
+        let document = ConvertedDocument.makeRecord(
             key: key,
             sourceType: sourceType,
             title: resolvedTitle,
-            framework: key.rootSlug,
             url: url,
             abstractText: abstractText,
-            headings: headings.isEmpty ? nil : headings,
-            urlDepth: max(0, key.rawValue.split(separator: "/").count - 1)
+            headings: sections.compactMap(\.heading)
         )
         return ConvertedDocument(document: document, sections: sections)
     }

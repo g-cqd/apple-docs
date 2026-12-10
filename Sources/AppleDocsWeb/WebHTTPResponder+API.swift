@@ -1,6 +1,7 @@
 import AemiHTTP
 import AemiJSONCore
 import AppleDocsCommands
+import AppleDocsContent
 import AppleDocsCore
 import AppleDocsOutput
 import AppleDocsSearch
@@ -83,8 +84,10 @@ extension WebHTTPResponder {
             ]
             if let kind = rec.roleHeading ?? rec.role { obj["kind"] = .string(kind) }
             if let sourceType = rec.sourceType { obj["sourceType"] = .string(sourceType) }
-            if let abstract = rec.abstract { obj["abstract"] = .string(abstract) }
-            if let snippet = item.snippet { obj["snippet"] = .string(snippet) }
+            if let abstract = MarkdownSanitizer.extractPlainAbstract(rec.abstract) {
+                obj["abstract"] = .string(abstract)
+            }
+            if let snippet = MarkdownSanitizer.extractPlainAbstract(item.snippet) { obj["snippet"] = .string(snippet) }
             if rec.isDeprecated { obj["deprecated"] = .bool(true) }
             if rec.isBeta { obj["beta"] = .bool(true) }
             if item.matchQuality == "fuzzy" || item.matchQuality.hasPrefix("relaxed") {

@@ -12,6 +12,7 @@ extension WebScopeGrouping {
             framework: d.framework,
             roleHeading: d.roleHeading ?? d.role,
             meta: nil,
+            abstract: d.abstract,
             isDeprecated: d.isDeprecated,
             isBeta: d.isBeta
         )

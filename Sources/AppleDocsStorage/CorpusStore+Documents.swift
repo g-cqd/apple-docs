@@ -50,12 +50,27 @@ extension CorpusStore {
 
     /// Fetches `(id, document)` in a single `documents` lookup so callers can fetch `document_sections` by `document_id`.
     public func documentWithID(forKey key: DocumentKey) throws(SQLiteError) -> (id: Int64, document: DocumentRecord)? {
-        guard
-            let row = try connection.queryOne(
-                "SELECT d.id, \(Self.documentColumnList) FROM documents d WHERE d.key = ?",
-                bindings: [.text(key.rawValue)]
-            )
-        else { return nil }
+        let exact = try connection.queryOne(
+            "SELECT d.id, \(Self.documentColumnList) FROM documents d WHERE d.key = ?",
+            bindings: [.text(key.rawValue)]
+        )
+        let row: SQLiteRow?
+        if let exact {
+            row = exact
+        } else {
+            if let byFramework = try connection.queryOne(
+                "SELECT d.id, \(Self.documentColumnList) FROM documents d WHERE d.framework = ? AND lower(d.key) = ? LIMIT 1",
+                bindings: [.text(key.rootSlug), .text(key.rawValue)]
+            ) {
+                row = byFramework
+            } else {
+                row = try connection.queryOne(
+                    "SELECT d.id, \(Self.documentColumnList) FROM documents d WHERE lower(d.key) = ? LIMIT 1",
+                    bindings: [.text(key.rawValue)]
+                )
+            }
+        }
+        guard let row else { return nil }
         return (try row.integer(at: 0), try Self.decodeDocument(row, offset: 1))
     }
 

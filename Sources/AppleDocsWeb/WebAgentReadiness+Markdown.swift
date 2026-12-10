@@ -1,3 +1,4 @@
+internal import AppleDocsContent
 public import AppleDocsCore
 public import AppleDocsOutput
 import Foundation
@@ -126,7 +127,7 @@ extension WebAgentReadiness {
         for entry in entries.prefix(500) {
             let mdURL = "\(base)/docs/\(WebDocPath.safeKey(entry.key)).md"
             let role = entry.roleHeading.map { " (\($0))" } ?? ""
-            let abs = entry.abstract.flatMap { $0.isEmpty ? nil : ": \($0.prefix(160))" } ?? ""
+            let abs = MarkdownSanitizer.extractPlainAbstract(entry.abstract).map { ": \($0.prefix(160))" } ?? ""
             lines.append("- [\(entry.title)](\(mdURL))\(role)\(abs)")
         }
         if entries.count > 500 {

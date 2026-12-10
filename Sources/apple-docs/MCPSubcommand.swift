@@ -57,7 +57,7 @@ private struct MCPServeSubcommand: AsyncParsableCommand {
             host: server.host,
             port: server.port ?? 3_133,
             allowedOrigins: Set(allowOrigin.map { $0.lowercased() }),
-            options: server.serverOptions
+            options: try server.makeServerOptions()
         )
     }
 }

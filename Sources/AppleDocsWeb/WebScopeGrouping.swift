@@ -16,6 +16,7 @@ enum WebScopeGrouping {
             let framework: String
             let roleHeading: String?
             let meta: String?
+            let abstract: String?
             let isDeprecated: Bool
             let isBeta: Bool
         }
@@ -71,6 +72,7 @@ enum WebScopeGrouping {
         let framework: String
         let role: String?
         let roleHeading: String?
+        let abstract: String?
         let isDeprecated: Bool
         let isBeta: Bool
         let sourceMetadata: String?
@@ -85,7 +87,7 @@ enum WebScopeGrouping {
         if root.slug == "sample-code" || root.slug == "apple-archive" {
             // Sample code and archive docs store their target technology in `framework`, so query by key prefix / source_type.
             sql = """
-                SELECT key, title, framework, role, role_heading, is_deprecated, is_beta, source_metadata
+                SELECT key, title, framework, role, role_heading, abstract_text, is_deprecated, is_beta, source_metadata
                 FROM documents
                 WHERE key LIKE ? OR source_type = ?
                 ORDER BY title COLLATE NOCASE ASC, key ASC
@@ -93,7 +95,7 @@ enum WebScopeGrouping {
             bindings = [.text("\(root.slug)/%"), .text(root.sourceType.rawValue)]
         } else {
             sql = """
-                SELECT key, title, framework, role, role_heading, is_deprecated, is_beta, source_metadata
+                SELECT key, title, framework, role, role_heading, abstract_text, is_deprecated, is_beta, source_metadata
                 FROM documents
                 WHERE framework = ? OR (key > ? AND key < ?)
                 ORDER BY title COLLATE NOCASE ASC, key ASC
@@ -109,9 +111,10 @@ enum WebScopeGrouping {
                 framework: try row.optionalText(at: 2) ?? root.slug,
                 role: try row.optionalText(at: 3),
                 roleHeading: try row.optionalText(at: 4),
-                isDeprecated: try row.bool(at: 5),
-                isBeta: try row.bool(at: 6),
-                sourceMetadata: try row.optionalText(at: 7)
+                abstract: try row.optionalText(at: 5),
+                isDeprecated: try row.bool(at: 6),
+                isBeta: try row.bool(at: 7),
+                sourceMetadata: try row.optionalText(at: 8)
             )
         }
         // @dl:enable
@@ -163,6 +166,7 @@ enum WebScopeGrouping {
             framework: d.framework,
             roleHeading: d.roleHeading ?? d.role,
             meta: meta,
+            abstract: d.abstract,
             isDeprecated: d.isDeprecated,
             isBeta: d.isBeta
         )

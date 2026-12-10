@@ -4,12 +4,6 @@ import Foundation
 
 /// Cross-platform SF Symbols & Apple Font rendering service powering `render_sf_symbol` and
 /// `render_font_text` across MCP and CLI.
-///
-/// - `renderSFSymbolSVG`: reads pre-rendered symbol SVGs from `<resources>/symbols/<scope>/<name>.svg`
-///   with strict path-containment validation (`ArchiveSafetyValidator`), recoloring `fill` and
-///   sizing `width`/`height` cleanly on both macOS and Linux.
-/// - `renderFontTextSVG`: resolves `fontId` in `apple_font_files`, verifies path containment, and
-///   renders via CoreText (`DarwinFontRenderer`) on macOS or `hb-view` (`ScrubbedSubprocess`) on Linux.
 public enum AssetRenderService: Sendable {
     /// Canonical SF Symbol weights supported by CoreGlyphs pre-rendered snapshots (Bun parity).
     public static let symbolWeights: Set<String> = [
@@ -108,11 +102,17 @@ public enum AssetRenderService: Sendable {
         return raw
     }
 
-    private static func styleSVG(_ svg: String, size: Int, color: String, background: String) -> String {
-        var styled = replaceSVGSize(in: svg, size: size)
-        styled = replaceVisibleBlackFill(in: styled, color: color)
+    /// Styles a pre-rendered SF Symbol SVG: strips any legacy XML prolog / inline CSP-violating
+    /// `style="mask-type:luminance"`, sizes `width`/`height`, recolors both `fill` and `stroke`
+    /// (`currentColor`, `#000000`, `#000`) outside `<mask>…</mask>`, and injects a viewBox-aligned
+    /// background `<rect>` when requested.
+    static func styleSVG(_ svg: String, size: Int, color: String, background: String) -> String {
+        var styled = stripXMLProlog(svg)
+            .replacing(" style=\"mask-type:luminance\"", with: "")
+        styled = replaceSVGSize(in: styled, size: size)
+        styled = recolorVisibleGeometry(in: styled, color: color)
         if background != "transparent" {
-            let bgRect = "<rect width=\"100%\" height=\"100%\" fill=\"\(background)\"/>"
+            let bgRect = makeBackgroundRect(in: styled, fill: background)
             if let defsClose = styled.range(of: "</defs>") {
                 styled.insert(contentsOf: bgRect, at: defsClose.upperBound)
             } else if let openEnd = styled.range(
@@ -123,6 +123,12 @@ public enum AssetRenderService: Sendable {
             }
         }
         return styled
+    }
+
+    private static func stripXMLProlog(_ svg: String) -> String {
+        let trimmed = svg.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("<?xml"), let end = trimmed.range(of: "?>") else { return trimmed }
+        return trimmed[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func replaceSVGSize(in svg: String, size: Int) -> String {
@@ -143,20 +149,47 @@ public enum AssetRenderService: Sendable {
         return tag[..<start.upperBound] + value + tag[end.lowerBound...]
     }
 
-    /// Replaces `fill="#000000"` outside `<mask>…</mask>` so luminance cut-out geometry (`fill="#000"` / `#000000`)
-    /// is never recolored when tinting the visible glyph.
-    private static func replaceVisibleBlackFill(in svg: String, color: String) -> String {
+    private static func makeBackgroundRect(in svg: String, fill: String) -> String {
+        if let svgStart = svg.range(of: "<svg"),
+            let tagEnd = svg.range(of: ">", range: svgStart.upperBound ..< svg.endIndex),
+            let vbStart = svg.range(of: "viewBox=\"", range: svgStart.upperBound ..< tagEnd.lowerBound),
+            let vbEnd = svg.range(of: "\"", range: vbStart.upperBound ..< tagEnd.lowerBound)
+        {
+            let parts = svg[vbStart.upperBound ..< vbEnd.lowerBound]
+                .split { $0 == " " || $0 == "," || $0 == "\t" }
+            if parts.count == 4 {
+                return
+                    "<rect x=\"\(parts[0])\" y=\"\(parts[1])\" width=\"\(parts[2])\" height=\"\(parts[3])\" fill=\"\(fill)\"/>"
+            }
+        }
+        return "<rect width=\"100%\" height=\"100%\" fill=\"\(fill)\"/>"
+    }
+
+    /// Recolors visible geometry outside `<mask>…</mask>` (both `currentColor` and legacy `#000000`/`#000`
+    /// on both `fill` and `stroke`), preserving `#fff`/`#000` luminance mask cutouts untouched.
+    private static func recolorVisibleGeometry(in svg: String, color: String) -> String {
         var out = ""
         out.reserveCapacity(svg.utf8.count)
         var cursor = svg.startIndex
         while let maskStart = svg.range(of: "<mask", range: cursor ..< svg.endIndex),
             let maskEnd = svg.range(of: "</mask>", range: maskStart.upperBound ..< svg.endIndex)
         {
-            out += svg[cursor ..< maskStart.lowerBound].replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
+            out += recolorChunk(svg[cursor ..< maskStart.lowerBound], color: color)
             out += svg[maskStart.lowerBound ..< maskEnd.upperBound]
             cursor = maskEnd.upperBound
         }
-        out += svg[cursor...].replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
+        out += recolorChunk(svg[cursor...], color: color)
         return out
+    }
+
+    private static func recolorChunk(_ chunk: Substring, color: String) -> String {
+        var s = String(chunk)
+        s = s.replacing("fill=\"currentColor\"", with: "fill=\"\(color)\"")
+        s = s.replacing("stroke=\"currentColor\"", with: "stroke=\"\(color)\"")
+        s = s.replacing("fill=\"#000000\"", with: "fill=\"\(color)\"")
+        s = s.replacing("fill=\"#000\"", with: "fill=\"\(color)\"")
+        s = s.replacing("stroke=\"#000000\"", with: "stroke=\"\(color)\"")
+        s = s.replacing("stroke=\"#000\"", with: "stroke=\"\(color)\"")
+        return s
     }
 }

@@ -41,7 +41,7 @@ extension WebHTMLRenderer {
             (sidebarHTML.isEmpty ? "main-content" : "main-content has-sidebar") + (isTreeListing ? " listing" : "")
         return page(
             title: "\(view.title) — \(siteName)",
-            description: view.detail?.document.abstract,
+            description: MarkdownSanitizer.extractPlainAbstract(view.detail?.document.abstract),
             canonical: canonical,
             alternate: view.sourceURL,
             ogType: isTreeListing ? "website" : "article",

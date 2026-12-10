@@ -187,7 +187,7 @@ struct SetupAndContentTests {
         )
         #expect(rendered.contains("width=\"64\""))
         #expect(rendered.contains("fill=\"#FF3366\""))
-        #expect(rendered.contains("<rect width=\"100%\" height=\"100%\" fill=\"#FFFFFF\"/>"))
+        #expect(rendered.contains("<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#FFFFFF\"/>"))
 
         #expect(AssetRenderService.sanitizeColor("javascript:alert(1)") == nil)
         #expect(throws: SetupError.unsafeArchiveMember(path: "../etc/passwd", reason: "invalid SF Symbol identifier")) {

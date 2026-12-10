@@ -2,25 +2,34 @@ import Foundation
 import HTTPDeflate
 
 /// Pure-Swift converter from Apple's `CGPDFContext` single-page SF Symbol PDFs (emitted by
-/// `vectorGlyph.drawInContext:`) into theme-neutral, pure-vector SVGs with full destination-out
-/// layer-cutout fidelity (`<mask mask-type="luminance">`).
+/// `vectorGlyph.drawInContext:`) into strict-CSP, compact, pure-vector SVGs with full CTM,
+/// stroke, clip-path, Form XObject, hierarchical opacity, and destination-out cutout fidelity.
 public enum SymbolPDFToSVG: Sendable {
     public struct RenderOptions: Sendable {
         public var name: String
+        public var weight: String
+        public var scale: String
         public var pointSize: Int
         public var color: String
         public var background: String?
+        public var includeXMLProlog: Bool
 
         public init(
             name: String = "",
+            weight: String = "regular",
+            scale: String = "medium",
             pointSize: Int = 128,
-            color: String = "#000000",
-            background: String? = nil
+            color: String = "currentColor",
+            background: String? = nil,
+            includeXMLProlog: Bool = false
         ) {
             self.name = name
+            self.weight = weight
+            self.scale = scale
             self.pointSize = pointSize
             self.color = color
             self.background = background
+            self.includeXMLProlog = includeXMLProlog
         }
     }
 
@@ -38,6 +47,46 @@ public enum SymbolPDFToSVG: Sendable {
         case dict([String: PDFValue])
     }
 
+    struct AffineMatrix: Equatable {
+        var a: Double
+        var b: Double
+        var c: Double
+        var d: Double
+        var e: Double
+        var f: Double
+
+        static let identity = Self(a: 1, b: 0, c: 0, d: 1, e: 0, f: 0)
+
+        /// PDF `cm` post-concatenation: `m_new * self` (points transform by `m_new` then `self`).
+        func concatenated(_ m: Self) -> Self {
+            Self(
+                a: m.a * a + m.b * c,
+                b: m.a * b + m.b * d,
+                c: m.c * a + m.d * c,
+                d: m.c * b + m.d * d,
+                e: m.e * a + m.f * c + e,
+                f: m.e * b + m.f * d + f
+            )
+        }
+
+        func apply(x: Double, y: Double) -> (Double, Double) {
+            (a * x + c * y + e, b * x + d * y + f)
+        }
+
+        var scaleFactor: Double {
+            let sx = (a * a + b * b).squareRoot()
+            let sy = (c * c + d * d).squareRoot()
+            return (sx + sy) * 0.5
+        }
+    }
+
+    struct StrokeStyle: Equatable {
+        var lineWidth: Double = 1.0
+        var lineCap: Int = 0
+        var lineJoin: Int = 0
+        var miterLimit: Double = 10.0
+    }
+
     struct SubpathCommand {
         enum Op: String {
             case move = "M"
@@ -49,10 +98,29 @@ public enum SymbolPDFToSVG: Sendable {
         let args: [Double]
     }
 
-    struct FillRecord {
+    struct ClipRecord {
+        let subpaths: [[SubpathCommand]]
+        let evenOdd: Bool
+    }
+
+    struct DrawRecord {
         let subpaths: [[SubpathCommand]]
         let alpha: Double
         let evenOdd: Bool
+        let isStroke: Bool
+        let strokeStyle: StrokeStyle?
+        let clipIndices: [Int]
+    }
+
+    struct ParsedResources {
+        let fillAlphaByName: [String: Double]
+        let strokeAlphaByName: [String: Double]
+        let xObjectIDByName: [String: String]
+    }
+
+    struct ParsedStream {
+        let draws: [DrawRecord]
+        let clips: [ClipRecord]
     }
 
     /// Converts raw PDF bytes emitted by `CGContext` into a standalone `<svg>` document.
@@ -66,35 +134,45 @@ public enum SymbolPDFToSVG: Sendable {
         else {
             throw pdfError(1, "symbol PDF: no /Type /Page object found")
         }
-        let alphaByName = extractAlphaMap(from: page, objects: objects)
+        let resources = extractResources(from: page.dict, objects: objects)
         guard case .ref(let contentID) = page.dict["Contents"],
             let contentObj = objects[contentID],
             let rawStream = contentObj.stream
         else { throw pdfError(2, "symbol PDF: no content stream") }
         let stream = try decodeStream(rawStream, dict: contentObj.dict)
-        let fills = parseContentStream(stream, alphaByName: alphaByName)
-        guard !fills.isEmpty else { throw pdfError(3, "symbol PDF: no fill operations") }
-        return try assembleSVG(fills: fills, options: options)
+        let parsed = parseContentStream(stream, resources: resources, objects: objects)
+        guard !parsed.draws.isEmpty else { throw pdfError(3, "symbol PDF: no paint operations") }
+        return try assembleSVG(draws: parsed.draws, clips: parsed.clips, options: options)
     }
 
     static func pdfError(_ code: Int, _ message: String) -> NSError {
         NSError(domain: "SymbolPDFToSVG", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
-    private static func extractAlphaMap(from page: PDFObject, objects: [String: PDFObject]) -> [String: Double] {
-        var alphaByName: [String: Double] = [:]
-        guard let resources = resolveDict(page.dict["Resources"], objects: objects),
-            let extGState = resolveDict(resources["ExtGState"], objects: objects)
-        else { return alphaByName }
-        for (name, val) in extGState {
-            if let gsDict = resolveDict(val, objects: objects), case .number(let ca) = gsDict["ca"] {
-                alphaByName[name] = ca
+    static func extractResources(from dict: [String: PDFValue], objects: [String: PDFObject]) -> ParsedResources {
+        var fillAlpha: [String: Double] = [:]
+        var strokeAlpha: [String: Double] = [:]
+        var xObjects: [String: String] = [:]
+        guard let res = resolveDict(dict["Resources"], objects: objects) else {
+            return ParsedResources(fillAlphaByName: [:], strokeAlphaByName: [:], xObjectIDByName: [:])
+        }
+        if let extGState = resolveDict(res["ExtGState"], objects: objects) {
+            for (name, val) in extGState {
+                if let gsDict = resolveDict(val, objects: objects) {
+                    if case .number(let ca) = gsDict["ca"] { fillAlpha[name] = ca }
+                    if case .number(let strokeCA) = gsDict["CA"] { strokeAlpha[name] = strokeCA }
+                }
             }
         }
-        return alphaByName
+        if let xObjDict = resolveDict(res["XObject"], objects: objects) {
+            for (name, val) in xObjDict {
+                if case .ref(let refID) = val { xObjects[name] = refID }
+            }
+        }
+        return ParsedResources(fillAlphaByName: fillAlpha, strokeAlphaByName: strokeAlpha, xObjectIDByName: xObjects)
     }
 
-    private static func decodeStream(_ raw: [UInt8], dict: [String: PDFValue]) throws -> [UInt8] {
+    static func decodeStream(_ raw: [UInt8], dict: [String: PDFValue]) throws -> [UInt8] {
         guard let filter = dict["Filter"] else { return raw }
         guard case .name("/FlateDecode") = filter else {
             throw pdfError(5, "symbol PDF: unsupported stream filter")
@@ -107,136 +185,11 @@ public enum SymbolPDFToSVG: Sendable {
         throw pdfError(4, "symbol PDF: FlateDecode decompression failed")
     }
 
-    private static func resolveDict(_ value: PDFValue?, objects: [String: PDFObject]) -> [String: PDFValue]? {
+    static func resolveDict(_ value: PDFValue?, objects: [String: PDFObject]) -> [String: PDFValue]? {
         switch value {
             case .dict(let d): d
             case .ref(let id): objects[id]?.dict
             default: nil
         }
-    }
-}
-
-extension SymbolPDFToSVG {
-    private struct RawObjectRecord {
-        let id: String
-        let dict: [String: PDFValue]
-        let streamStartByte: Int?
-        let streamFallbackEndByte: Int?
-    }
-
-    static func collectObjects(bytes: [UInt8]) -> [String: PDFObject] {
-        var records: [RawObjectRecord] = []
-        var numberBodies: [String: Int] = [:]
-        var i = 0
-        while i < bytes.count {
-            if isDigit(bytes[i]), let header = matchObjHeader(bytes, at: i),
-                let endObj = findASCII("endobj", in: bytes, from: header.afterHeader)
-            {
-                records.append(
-                    parseObjectRecord(
-                        id: header.id,
-                        bytes: bytes,
-                        range: header.afterHeader ..< endObj,
-                        numbers: &numberBodies
-                    )
-                )
-                i = endObj + 6
-                continue
-            }
-            i += 1
-        }
-        var objects: [String: PDFObject] = [:]
-        objects.reserveCapacity(records.count)
-        for r in records {
-            let streamBytes = sliceStream(for: r, bytes: bytes, numbers: numberBodies)
-            objects[r.id] = PDFObject(id: r.id, dict: r.dict, stream: streamBytes)
-        }
-        return objects
-    }
-
-    private static func parseObjectRecord(
-        id: String,
-        bytes: [UInt8],
-        range: Range<Int>,
-        numbers: inout [String: Int]
-    ) -> RawObjectRecord {
-        if let streamPos = findASCII("stream", in: bytes, from: range.lowerBound, before: range.upperBound) {
-            let dict = parseDictionary(String(decoding: bytes[range.lowerBound ..< streamPos], as: UTF8.self))
-            var absStart = streamPos + 6
-            if absStart < range.upperBound, bytes[absStart] == 0x0D { absStart += 1 }
-            if absStart < range.upperBound, bytes[absStart] == 0x0A { absStart += 1 }
-            var fallbackEnd =
-                findASCII("endstream", in: bytes, from: absStart, before: range.upperBound) ?? range.upperBound
-            while fallbackEnd > absStart, bytes[fallbackEnd - 1] == 0x0A || bytes[fallbackEnd - 1] == 0x0D {
-                fallbackEnd -= 1
-            }
-            return RawObjectRecord(id: id, dict: dict, streamStartByte: absStart, streamFallbackEndByte: fallbackEnd)
-        }
-        let bodyStr = String(decoding: bytes[range], as: UTF8.self)
-        if let n = Int(bodyStr.trimmingCharacters(in: .whitespacesAndNewlines)) { numbers[id] = n }
-        return RawObjectRecord(id: id, dict: parseDictionary(bodyStr), streamStartByte: nil, streamFallbackEndByte: nil)
-    }
-
-    private static func sliceStream(
-        for record: RawObjectRecord,
-        bytes: [UInt8],
-        numbers: [String: Int]
-    ) -> [UInt8]? {
-        guard let start = record.streamStartByte else { return nil }
-        let len: Int? =
-            switch record.dict["Length"] {
-                case .number(let v) where v >= 0: Int(v)
-                case .ref(let refID): numbers[refID]
-                default: nil
-            }
-        let end = len.map { min(bytes.count, start + $0) } ?? (record.streamFallbackEndByte ?? start)
-        return end >= start ? Array(bytes[start ..< end]) : nil
-    }
-
-    private static func isDigit(_ b: UInt8) -> Bool { b >= 0x30 && b <= 0x39 }
-
-    private static func matchObjHeader(_ bytes: [UInt8], at start: Int) -> (id: String, afterHeader: Int)? {
-        if start > 0 {
-            let prev = bytes[start - 1]
-            if prev != 0x0A, prev != 0x0D, prev != 0x20, prev != 0x09 { return nil }
-        }
-        var p = start
-        while p < bytes.count, isDigit(bytes[p]) { p += 1 }
-        guard p > start, p < bytes.count, bytes[p] == 0x20 else { return nil }
-        let n1 = String(decoding: bytes[start ..< p], as: UTF8.self)
-        p += 1
-        let gStart = p
-        while p < bytes.count, isDigit(bytes[p]) { p += 1 }
-        guard p > gStart, p + 4 <= bytes.count,
-            bytes[p] == 0x20, bytes[p + 1] == 0x6F, bytes[p + 2] == 0x62, bytes[p + 3] == 0x6A
-        else { return nil }
-        let after = p + 4
-        if after < bytes.count {
-            let next = bytes[after]
-            if next != 0x0A, next != 0x0D, next != 0x20, next != 0x09, next != 0x3C { return nil }
-        }
-        return ("\(n1) \(String(decoding: bytes[gStart ..< p], as: UTF8.self))", after)
-    }
-
-    private static func findASCII(_ needle: String, in bytes: [UInt8], from start: Int, before limit: Int? = nil)
-        -> Int?
-    {
-        let pat = Array(needle.utf8)
-        let end = min(limit ?? bytes.count, bytes.count)
-        guard !pat.isEmpty, start + pat.count <= end else { return nil }
-        let lastStart = end - pat.count
-        var i = start
-        while i <= lastStart {
-            if bytes[i] == pat[0] {
-                var matched = true
-                for j in 1 ..< pat.count where bytes[i + j] != pat[j] {
-                    matched = false
-                    break
-                }
-                if matched { return i }
-            }
-            i += 1
-        }
-        return nil
     }
 }

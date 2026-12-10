@@ -94,9 +94,12 @@ extension WebHTMLRenderer {
             results.map { result -> String in
                 let doc = result.document
                 let kindBadge = doc.kind.map { "<span class=\"badge badge-role\">\(escapeHTML($0))</span>" } ?? ""
+                let renderedAbstract = doc.abstract.map {
+                    WebMarkdownBlockRenderer.renderInlineCatalogSummary($0)
+                }
                 let abstract =
-                    doc.abstract.map {
-                        "<p class=\"result-card-abstract\">\(WebMarkdownBlockRenderer.renderInline($0))</p>"
+                    renderedAbstract.flatMap {
+                        $0.isEmpty ? nil : "<p class=\"result-card-abstract\">\($0)</p>"
                     } ?? ""
                 return
                     "<a href=\"\(escapeHTML(WebDocPath.href(doc.path)))\" class=\"search-result-card\">"

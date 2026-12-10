@@ -41,7 +41,7 @@ private struct WebServeSubcommand: AsyncParsableCommand {
             site: baseURL.map { WebSiteConfiguration(baseURL: $0) },
             host: server.host,
             port: server.port ?? 3_134,
-            options: server.serverOptions
+            options: try server.makeServerOptions()
         )
     }
 }

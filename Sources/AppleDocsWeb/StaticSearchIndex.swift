@@ -1,4 +1,5 @@
 import AemiJSONCore
+import AppleDocsContent
 import AppleDocsOutput
 import AppleDocsStorage
 import OrderedCollections
@@ -33,7 +34,7 @@ enum StaticSearchIndex {
                 bindings: batch.map(SQLiteValue.text)
             )
             for row in sqlRows {
-                let abstract = try row.optionalText(at: 2) ?? ""
+                let abstract = MarkdownSanitizer.extractPlainAbstract(try row.optionalText(at: 2)) ?? ""
                 rows.append(
                     Row(
                         key: try row.text(at: 0),

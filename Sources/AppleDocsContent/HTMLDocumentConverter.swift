@@ -28,11 +28,6 @@ public enum HTMLDocumentConverter: Sendable {
 
         let extracted = HTMLExtractor.extract(html, options: options)
         let title = (extracted.title?.isEmpty == false) ? (extracted.title ?? fallbackTitle) : fallbackTitle
-        let headings = extracted.sections
-            .compactMap(\.heading)
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
-
         let sections = extracted.sections.enumerated()
             .map { index, section in
                 DocumentSectionRecord(
@@ -42,16 +37,33 @@ public enum HTMLDocumentConverter: Sendable {
                     sortOrder: index
                 )
             }
-        let document = DocumentRecord(
+        let resolvedAbstract =
+            MarkdownSanitizer.extractPlainAbstract(extracted.description)
+            ?? firstSectionAbstract(from: extracted.sections.map(\.content), excludingTitle: title)
+        let document = ConvertedDocument.makeRecord(
             key: key,
             sourceType: sourceType,
             title: title,
-            framework: key.rootSlug,
             url: url,
-            abstractText: extracted.description,
-            headings: headings.isEmpty ? nil : headings,
-            urlDepth: max(0, key.rawValue.split(separator: "/").count - 1)
+            abstractText: resolvedAbstract,
+            headings: extracted.sections.compactMap(\.heading)
         )
         return ConvertedPage(document: document, sections: sections)
+    }
+
+    private static func firstSectionAbstract(
+        from contents: [String],
+        excludingTitle title: String
+    ) -> String? {
+        for content in contents {
+            for para in content.split(separator: "\n") {
+                let raw = String(para.drop(while: \.isWhitespace))
+                guard !raw.isEmpty, !raw.hasPrefix("#") else { continue }
+                if let clean = MarkdownSanitizer.extractPlainAbstract(raw), clean != title {
+                    return clean
+                }
+            }
+        }
+        return nil
     }
 }

@@ -1,4 +1,5 @@
 import AemiMarkdown
+import AppleDocsContent
 import AppleDocsCore
 import Foundation
 
@@ -35,7 +36,8 @@ enum WebMarkdownBlockRenderer {
     static func extractReferenceDefinitions(from texts: [String]) -> String {
         var defs: [String] = []
         var seen: Set<String> = []
-        for text in texts where text.contains("]:") {
+        for rawText in texts where rawText.contains("]:") {
+            let text = MarkdownSanitizer.expandCollapsedMarkdown(rawText)
             for rawLine in text.split(separator: "\n", omittingEmptySubsequences: true) {
                 let line = rawLine.trimmingCharacters(in: .whitespaces)
                 guard line.hasPrefix("["),
@@ -45,11 +47,7 @@ enum WebMarkdownBlockRenderer {
                 let label = line[line.index(after: line.startIndex) ..< close.lowerBound].lowercased()
                 guard !label.contains("["), !label.contains("]"), seen.insert(label).inserted else { continue }
                 let rest = line[close.upperBound...].trimmingCharacters(in: .whitespaces)
-                guard !rest.isEmpty,
-                    rest.hasPrefix("http://") || rest.hasPrefix("https://") || rest.hasPrefix("/")
-                        || rest.hasPrefix("#") || rest.hasPrefix("<") || rest.hasPrefix(".")
-                        || rest.hasSuffix(".md")
-                else { continue }
+                guard !rest.isEmpty, MarkdownSanitizer.isLikelyLinkDestination(rest[...]) else { continue }
                 defs.append(line)
             }
         }
@@ -72,6 +70,31 @@ enum WebMarkdownBlockRenderer {
         return emitter.render()
     }
 
+    /// Renders sanitized inline Markdown (`<code>`, `<strong>`, `<em>`) for catalog/search card
+    /// descriptions without emitting nested `<a>` anchors or HTML comments.
+    static func renderInlineCatalogSummary(_ raw: some StringProtocol) -> String {
+        let cleaned = MarkdownSanitizer.stripHTMLComments(String(raw))
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        guard !cleaned.isEmpty else { return "" }
+        let html = renderInline(cleaned)
+        return stripAnchorTags(html).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func stripAnchorTags(_ html: String) -> String {
+        guard html.contains("<a ") || html.contains("</a>") else { return html }
+        var out = ""
+        out.reserveCapacity(html.count)
+        var rest = Substring(html)
+        while let open = rest.range(of: "<a ") {
+            out += rest[..<open.lowerBound]
+            guard let close = rest[open.upperBound...].range(of: ">") else { break }
+            rest = rest[close.upperBound...]
+        }
+        out += rest
+        return out.replacing("</a>", with: "")
+    }
+
     private static func attachReferenceDefinitions(_ text: String, from context: Context) -> String {
         guard !context.referenceDefinitions.isEmpty, text.contains("[") else { return text }
         return text + "\n\n" + context.referenceDefinitions
@@ -80,7 +103,7 @@ enum WebMarkdownBlockRenderer {
     /// Cleans legacy `@@FENCE` markers, strips HTML comments, expands `<doc:Page#Section>` references,
     /// and wraps bare spaced link targets (`[t](a b)` → `[t](<a b>)`) for CommonMark compliance.
     private static func preprocess(_ text: String) -> String {
-        var out = stripHTMLComments(text)
+        var out = MarkdownSanitizer.expandCollapsedMarkdown(text)
         if out.contains("@@FENCE") || out.contains("@@/FENCE") {
             out = cleanLegacyFenceMarkers(out)
         }
@@ -93,31 +116,13 @@ enum WebMarkdownBlockRenderer {
         return out
     }
 
-    /// Replaces every `open ... close` delimited span in `text` via `transform`.
     static func replaceDelimited(
         in text: String,
         open openDelim: String,
         close closeDelim: String,
         transform: (Substring) -> String?
     ) -> String {
-        guard text.contains(openDelim) else { return text }
-        var out = ""
-        out.reserveCapacity(text.count)
-        var rest = Substring(text)
-        while let open = rest.range(of: openDelim) {
-            out += rest[..<open.lowerBound]
-            let after = rest[open.upperBound...]
-            guard let close = after.range(of: closeDelim),
-                let replacement = transform(after[..<close.lowerBound])
-            else {
-                out += rest[open.lowerBound...]
-                return out
-            }
-            out += replacement
-            rest = after[close.upperBound...]
-        }
-        out += rest
-        return out
+        MarkdownSanitizer.replaceDelimited(in: text, open: openDelim, close: closeDelim, transform: transform)
     }
 
     /// Converts leaked Bun v31 HTML-converter `@@FENCE ... @@/FENCE` tokens into inline code spans.

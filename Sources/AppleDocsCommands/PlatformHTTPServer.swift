@@ -194,11 +194,7 @@ public enum PlatformHTTPServer: Sendable {
             options: options,
             metrics: HTTPMetricsRegistry(routes: metricRoutes)
         )
-        #if canImport(Network)
-            let backbone: TransportBackbone = options.tls != nil ? .networkFramework : .recommended
-        #else
-            let backbone: TransportBackbone = .recommended
-        #endif
+        let backbone = selectBackbone(for: options)
         let transportConfig = TransportConfiguration(
             host: host,
             port: port,
@@ -207,14 +203,12 @@ public enum PlatformHTTPServer: Sendable {
             performanceProfile: .maximumThroughput
         )
         let transport = try TransportFactory.make(transportConfig)
-        #if canImport(Network)
-            let quicTransport: (any QUICServerTransport)? =
-                (options.tls != nil && options.enableHTTP3)
-                ? QUICTransportFactory.make(transportConfig, limits: .maximumThroughput)
-                : nil
-        #else
-            let quicTransport: (any QUICServerTransport)? = nil
-        #endif
+        let quicTransport = try makeQUICTransport(
+            host: host,
+            port: port,
+            configuration: transportConfig,
+            options: options
+        )
         let server = HTTPServer(
             transport: transport,
             responder: chain,

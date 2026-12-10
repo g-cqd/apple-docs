@@ -1,4 +1,5 @@
 import AemiJSONCore
+import AppleDocsContent
 import AppleDocsCore
 import AppleDocsOutput
 import Foundation
@@ -19,7 +20,9 @@ extension WebHTMLRenderer {
             "inLanguage": .string("en"),
             "isAccessibleForFree": .bool(true)
         ]
-        if let desc = view.detail?.document.abstract, !desc.isEmpty { obj["description"] = .string(desc) }
+        if let desc = MarkdownSanitizer.extractPlainAbstract(view.detail?.document.abstract) {
+            obj["description"] = .string(desc)
+        }
         if let canonical { obj["mainEntityOfPage"] = .string(canonical) }
         if let sourceURL = view.sourceURL, !sourceURL.isEmpty { obj["isBasedOn"] = .string(sourceURL) }
         let items: [JSONValue] = crumbs.enumerated()

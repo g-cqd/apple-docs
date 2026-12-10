@@ -112,12 +112,15 @@ extension WebHTMLRenderer {
             let filterKind = escapeHTML(entry.roleHeading ?? group.label)
             let metaText = entry.meta ?? entry.roleHeading
             let meta = metaText.map { " <span class=\"doc-item-meta\">\(escapeHTML($0))</span>" } ?? ""
+            let summaryHTML = entry.abstract.map { WebMarkdownBlockRenderer.renderInlineCatalogSummary($0) } ?? ""
+            let summary =
+                summaryHTML.isEmpty ? "" : " <span class=\"doc-item-abstract\">— \(summaryHTML)</span>"
             var badges = ""
             if entry.isDeprecated { badges += " <span class=\"badge badge-deprecated\">Deprecated</span>" }
             if entry.isBeta { badges += " <span class=\"badge badge-beta\">Beta</span>" }
             let depAttr = entry.isDeprecated ? " data-deprecated=\"true\"" : ""
             return
-                "<li data-filter-kind=\"\(filterKind)\"\(depAttr)><a href=\"\(href)\">\(title)</a>\(meta)\(badges)</li>"
+                "<li data-filter-kind=\"\(filterKind)\"\(depAttr)><a href=\"\(href)\">\(title)</a>\(meta)\(badges)\(summary)</li>"
         }
         return """
             <section id="\(escapeHTML(group.id))" class="role-group" data-filter-kind="\(label)">
