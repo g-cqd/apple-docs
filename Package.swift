@@ -27,23 +27,17 @@ let package = Package(
         .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"])
     ] + libProducts,
     dependencies: [
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "e8eed0a0d4daa442978e5f8c2efdd1a4506bbc57"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.5"),
         .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.1.4"),
         .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/AemiSearch.git", from: "0.1.0"),
+        .package(url: "https://github.com/g-cqd/AemiSearch.git", from: "0.2.1"),
         .package(url: "https://github.com/g-cqd/AemiHTML.git", from: "0.1.0"),
-        .package(
-            url: "https://github.com/g-cqd/AemiMarkdown.git",
-            from: "0.1.0"
-        ),
+        .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.1.0"),
         .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.0"),
         .package(url: "https://github.com/g-cqd/AemiHMMML.git", from: "0.1.0"),
-        .package(
-            url: "https://github.com/g-cqd/AemiProtobuf.git",
-            from: "0.1.0"
-        ),
+        .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.0"),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", revision: "9bda1c59ddc45be34c32bfd4cae0992d100fe933"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.4"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.0"),
         .package(url: "https://github.com/g-cqd/Obfuscation.git", from: "0.1.0"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
@@ -97,6 +91,7 @@ let package = Package(
             dependencies: [
                 "AppleDocsCore", "AppleDocsKernels", "AppleDocsStorage",
                 .product(name: "AemiSearch", package: "AemiSearch"),
+                .product(name: "AemiVector", package: "AemiSearch"),
                 .product(name: "AemiProtobuf", package: "AemiProtobuf"),
                 .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
@@ -246,7 +241,8 @@ let package = Package(
             dependencies: [
                 "AppleDocsCore", "AppleDocsSearch", "AppleDocsStorage",
                 .product(name: "AemiProtobuf", package: "AemiProtobuf"),
-                .product(name: "AemiSearch", package: "AemiSearch")
+                .product(name: "AemiSearch", package: "AemiSearch"),
+                .product(name: "AemiVector", package: "AemiSearch")
             ],
             path: "Tests/AppleDocsSearchTests",
             swiftSettings: strictSettings

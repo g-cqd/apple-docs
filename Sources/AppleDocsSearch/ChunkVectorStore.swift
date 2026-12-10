@@ -1,10 +1,13 @@
 import AemiSearch
+public import AemiVector
 public import AppleDocsStorage
+import Foundation
 
 /// The binary vector index Bun's semantic tier scans (`search/semantic.js` `loadVectors`): chunk vectors
 /// (`document_chunks.vec_bin`, ordered by document then chunk) when present, else legacy per-document vectors.
 /// Also precomputes per-row bit popcounts via `AemiSearch.BinaryVectorScorer.rowPopcounts` (2 B/chunk ≈ 1.8 MiB
-/// for 952k chunks) for zero-reindex asymmetric 4×1-bit BBQ/RaBitQ scoring.
+/// for 952k chunks) for zero-reindex asymmetric 4×1-bit BBQ/RaBitQ scoring, and optionally attaches a 2-bit/4-bit
+/// `AemiVector.TurboQuantIndex` sidecar (`.atq`) for higher-recall SIMD scoring without SQLite int8 roundtrips.
 public final class ChunkVectorStore: Sendable {
     public enum Mode: Sendable {
         case chunk
@@ -21,11 +24,20 @@ public final class ChunkVectorStore: Sendable {
     let documentIDs: [Int64]
     /// Chunk row ids (chunk mode) for the int8 rescoring lookup.
     let chunkIDs: [Int64]
+    /// Optional 2-bit/4-bit `TurboQuantIndex` sidecar keyed by dense entry index `0 ..< count`.
+    public let turboQuant: TurboQuantIndex?
 
     public var count: Int { documentIDs.count }
 
-    private init(mode: Mode, dimensions: Int, byteWidth: Int, packed: [UInt8], documentIDs: [Int64], chunkIDs: [Int64])
-    {
+    private init(
+        mode: Mode,
+        dimensions: Int,
+        byteWidth: Int,
+        packed: [UInt8],
+        documentIDs: [Int64],
+        chunkIDs: [Int64],
+        turboQuant: TurboQuantIndex? = nil
+    ) {
         self.mode = mode
         self.dimensions = dimensions
         self.byteWidth = byteWidth
@@ -33,14 +45,43 @@ public final class ChunkVectorStore: Sendable {
         self.popcounts = BinaryVectorScorer.rowPopcounts(packedCodes: packed, codeByteWidth: byteWidth)
         self.documentIDs = documentIDs
         self.chunkIDs = chunkIDs
+        self.turboQuant = turboQuant
     }
 
-    /// Loads the store, or `nil` when the corpus has no usable vectors. Rows are streamed straight into the packed
-    /// buffers, so memory holds the vectors (≈ 60 MiB for the full corpus), never the result set.
-    public static func load(from connection: SQLiteConnection) throws(SQLiteError) -> ChunkVectorStore? {
+    /// Returns a store sharing this store's packed metadata with an attached `TurboQuantIndex`
+    /// whose IDs match dense entry indices `0 ..< count` (or returns `self` on dimension/count mismatch).
+    public func attaching(turboQuant index: TurboQuantIndex) -> ChunkVectorStore {
+        guard index.dimension == dimensions, index.count == count else { return self }
+        return ChunkVectorStore(
+            mode: mode,
+            dimensions: dimensions,
+            byteWidth: byteWidth,
+            packed: packed,
+            documentIDs: documentIDs,
+            chunkIDs: chunkIDs,
+            turboQuant: index
+        )
+    }
+
+    /// Loads the store, or `nil` when the corpus has no usable vectors. When `turboQuantSidecarPath` points to a
+    /// valid CRC32C-verified `.atq` snapshot matching `(dimensions, count)`, attaches it automatically.
+    public static func load(
+        from connection: SQLiteConnection,
+        turboQuantSidecarPath: String? = nil
+    ) throws(SQLiteError) -> ChunkVectorStore? {
         let chunkCount = (try? connection.queryOne("SELECT COUNT(*) FROM document_chunks")?.integer(at: 0)) ?? 0
-        if chunkCount > 0 { return try loadChunks(from: connection, count: Int(chunkCount)) }
-        return try loadLegacy(from: connection)
+        let base =
+            chunkCount > 0
+            ? try loadChunks(from: connection, count: Int(chunkCount))
+            : try loadLegacy(from: connection)
+        guard let store = base else { return nil }
+        if let sidecar = turboQuantSidecarPath,
+            let data = FileManager.default.contents(atPath: sidecar),
+            let tq = try? TurboQuantIndex(serialized: Array(data))
+        {
+            return store.attaching(turboQuant: tq)
+        }
+        return store
     }
 
     private static func loadChunks(from connection: SQLiteConnection, count: Int) throws(SQLiteError)

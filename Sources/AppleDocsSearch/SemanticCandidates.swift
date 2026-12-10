@@ -1,4 +1,5 @@
 import AemiSearch
+import AemiVector
 import AppleDocsKernels
 import AppleDocsStorage
 import Foundation
@@ -33,6 +34,19 @@ enum SemanticCandidates {
         let queryBits = quantize(vector, dimensions: store.dimensions)
         let bitCount = Double(store.byteWidth * 8)
 
+        if let tq = store.turboQuant, environment["APPLE_DOCS_TQ"] != "off",
+            let hits = turboQuantCandidates(
+                query: vector,
+                queryBits: queryBits,
+                store: store,
+                tq: tq,
+                topK: topK,
+                environment: environment
+            )
+        {
+            return hits
+        }
+
         guard store.mode == .chunk else {
             return legacyCandidates(
                 query: vector,
@@ -56,19 +70,32 @@ enum SemanticCandidates {
         let int8 =
             environment["APPLE_DOCS_RESCORE"] == "off"
             ? [:] : int8Vectors(entries.map { store.chunkIDs[$0.index] }, on: connection)
-        var order: [Int64] = []
-        var best: [Int64: (score: Double, distance: Int, index: Int)] = [:]
+        var scored: [(index: Int, distance: Int, score: Double)] = []
+        scored.reserveCapacity(entries.count)
         for entry in entries {
             var score = 1 - Double(entry.distance) / bitCount
             if let packed = int8[store.chunkIDs[entry.index]], packed.count == store.dimensions + 4 {
                 score = dotInt8(vector, packed, dimensions: store.dimensions)
             }
-            let document = store.documentIDs[entry.index]
+            scored.append((entry.index, entry.distance, score))
+        }
+        return bestPerDocument(scored, store: store, topK: topK)
+    }
+
+    private static func bestPerDocument(
+        _ scored: [(index: Int, distance: Int, score: Double)],
+        store: ChunkVectorStore,
+        topK: Int
+    ) -> [Candidate] {
+        var order: [Int64] = []
+        var best: [Int64: (score: Double, distance: Int, index: Int)] = [:]
+        for item in scored {
+            let document = store.documentIDs[item.index]
             if let previous = best[document] {
-                if score > previous.score { best[document] = (score, entry.distance, entry.index) }
+                if item.score > previous.score { best[document] = (item.score, item.distance, item.index) }
             } else {
                 order.append(document)
-                best[document] = (score, entry.distance, entry.index)
+                best[document] = (item.score, item.distance, item.index)
             }
         }
         let candidates = order.compactMap { document -> Candidate? in
@@ -81,6 +108,26 @@ enum SemanticCandidates {
             )
         }
         return Array(JSArraySort.sorted(candidates) { $1.score - $0.score }.prefix(topK))
+    }
+
+    private static func turboQuantCandidates(
+        query vector: [Float],
+        queryBits: [UInt8],
+        store: ChunkVectorStore,
+        tq: TurboQuantIndex,
+        topK: Int,
+        environment: [String: String]
+    ) -> [Candidate]? {
+        let shortlistSize = clamp(environment["APPLE_DOCS_SEMANTIC_SHORTLIST"], fallback: 200, range: 16 ... 5_000)
+        guard let hits = try? tq.search(query: vector, topK: shortlistSize, mode: .full(rescoreFactor: 4)) else {
+            return nil
+        }
+        let scored = hits.compactMap { hit -> (index: Int, distance: Int, score: Double)? in
+            let idx = Int(hit.id)
+            guard idx >= 0, idx < store.count else { return nil }
+            return (idx, hamming(queryBits[...], store.bits(at: idx)), Double(hit.score))
+        }
+        return bestPerDocument(scored, store: store, topK: topK)
     }
 
     private static func legacyCandidates(

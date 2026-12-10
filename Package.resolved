@@ -1,5 +1,5 @@
 {
-  "originHash" : "7d46707d454fda238097377c5520841f917fea35baa31dbf41b527108291d179",
+  "originHash" : "df24b1f72d64676adb25d5e5cb121b388d6066d063197bd87b02a9a8e2443f47",
   "pins" : [
     {
       "identity" : "abysm",
@@ -15,7 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "e8eed0a0d4daa442978e5f8c2efdd1a4506bbc57"
+        "revision" : "426f69033f6ca582aa555546da8a8a4bc8d7a002",
+        "version" : "0.1.5"
       }
     },
     {
@@ -23,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHMMML.git",
       "state" : {
-        "revision" : "b6bc2e680acc2b32a661b80b87e159e9dbb6ae7b",
-        "version" : "0.1.0"
+        "revision" : "a55523a6c7a5381a432062589bc52c82eb45e658",
+        "version" : "0.1.1"
       }
     },
     {
@@ -41,7 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTTP.git",
       "state" : {
-        "revision" : "9bda1c59ddc45be34c32bfd4cae0992d100fe933"
+        "revision" : "462516af2515fa73d8127b2f17d60485e0a070ad",
+        "version" : "0.1.4"
       }
     },
     {
@@ -49,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "a42fa56f10290019285c9417fc5522279292626e",
-        "version" : "0.1.4"
+        "revision" : "586d7396dfcd3f09a8bbf76315fd911056f5a0d7",
+        "version" : "0.2.4"
       }
     },
     {
@@ -85,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiProtobuf.git",
       "state" : {
-        "revision" : "d3c22c47e84c3dbfcbaccf42a74f4982f65bdbab",
-        "version" : "0.1.0"
+        "revision" : "4db3fb76a76da13c80f4b4491a1c416f04ed3152",
+        "version" : "0.1.1"
       }
     },
     {
@@ -103,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiSearch.git",
       "state" : {
-        "revision" : "45a0cf8c97cf2978ec3e02f104f7217eda2c7e8a",
-        "version" : "0.1.0"
+        "revision" : "8f5eab8df8aebe17865651962088275f179d8208",
+        "version" : "0.2.1"
       }
     },
     {
@@ -130,8 +132,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Obfuscation.git",
       "state" : {
-        "revision" : "2e3cc5193d48b2c526ca6d586f9d41e15b702302",
-        "version" : "0.1.0"
+        "revision" : "0dcb369834be251421e8c17bbbf586f20a9f959d",
+        "version" : "0.1.1"
       }
     },
     {
@@ -157,8 +159,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-certificates.git",
       "state" : {
-        "revision" : "ac5e08be49ab662815859ef1029b757fa857ae2c",
-        "version" : "1.21.2"
+        "revision" : "64101f4859486cba9480e325a1faeac9343a1300",
+        "version" : "1.22.0"
       }
     },
     {
@@ -184,8 +186,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-distributed-tracing.git",
       "state" : {
-        "revision" : "9f982a7ec8dd815bf57024e39de592813ca14399",
-        "version" : "1.7.4"
+        "revision" : "d9acf0253296504eb10d8f961ed79b8dddf83ac2",
+        "version" : "1.8.0"
       }
     },
     {
@@ -193,8 +195,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-log.git",
       "state" : {
-        "revision" : "c7413d967b97aae67c46452bf7645bdb7b200e8e",
-        "version" : "1.17.2"
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
       }
     },
     {
@@ -220,8 +222,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftlang/swift-subprocess.git",
       "state" : {
-        "revision" : "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
-        "version" : "1.0.2"
+        "revision" : "dda3085728cb1601941269d1a0c152718ea98715",
+        "version" : "1.0.3"
       }
     },
     {
