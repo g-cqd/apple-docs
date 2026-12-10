@@ -117,4 +117,45 @@ struct WebMarkdownRecoveryTests {
         )
         #expect(hdoc.document.abstractText == "Open governance model.")
     }
+
+    @Test("MarkdownDocumentConverter preserves CommonMark link reference definitions & detects missing SE links")
+    func preservesReferenceDefinitionsAtIngestion() throws {
+        let md = """
+            # Split Continuations
+
+            See [SE-0300: Continuations][SE-0300] and [SE-0528].
+
+            ## Alternatives
+
+            Details here.
+
+            [SE-0300]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0300-continuation.md
+            [SE-0528]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0528-noncopyable-continuation.md
+            """
+        let converted = MarkdownDocumentConverter.convert(
+            markdown: Array(md.utf8),
+            key: try DocumentKey("swift-evolution/0564-split-continuations"),
+            sourceType: .swiftEvolution,
+            fallbackTitle: "Split Continuations"
+        )
+        let texts = converted.sections.compactMap(\.contentText)
+        let defs = MarkdownSanitizer.extractReferenceDefinitions(from: texts)
+        #expect(
+            defs.contains(
+                "[SE-0300]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0300-continuation.md"
+            )
+        )
+        #expect(
+            defs.contains(
+                "[SE-0528]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0528-noncopyable-continuation.md"
+            )
+        )
+        #expect(MarkdownSanitizer.unresolvedSEProposalNumbers(in: texts, existingDefinitions: defs).isEmpty)
+
+        let missing = MarkdownSanitizer.unresolvedSEProposalNumbers(
+            in: ["- [SE-0300: Continuations][SE-0300]", "Introduced in [SE-0462] and [SE-0528]."],
+            existingDefinitions: ""
+        )
+        #expect(missing == ["0300", "0462", "0528"])
+    }
 }

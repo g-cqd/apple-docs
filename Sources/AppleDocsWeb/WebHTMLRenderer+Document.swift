@@ -101,11 +101,14 @@ extension WebHTMLRenderer {
             return (parts, toc, false)
         }
         parts.append("<h1>\(escapeHTML(detail.document.title))</h1>")
-        let extraRefDefs = WebMarkdownBlockRenderer.extractReferenceDefinitions(
+        let extractedRefDefs = WebMarkdownBlockRenderer.extractReferenceDefinitions(
             from: view.sections.map {
                 $0.contentJSON.flatMap(StoredSectionContent.markdown(contentJSON:)) ?? $0.content
             } + (detail.document.abstract.map { [$0] } ?? [])
         )
+        let extraRefDefs = [extractedRefDefs, view.resolvedReferenceDefinitions]
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
         let mdContext = WebMarkdownBlockRenderer.Context(
             documentKey: view.key.rawValue,
             sourceURL: view.sourceURL,

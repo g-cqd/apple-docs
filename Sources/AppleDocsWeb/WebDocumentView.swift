@@ -1,4 +1,5 @@
 import AppleDocsCommands
+import AppleDocsContent
 public import AppleDocsCore
 public import AppleDocsOutput
 public import AppleDocsStorage
@@ -25,6 +26,8 @@ public struct WebDocumentView: Sendable {
     public let frameworkTreeSrc: String?
     /// Display name of the page's framework: the root's display name, else its root page title, else the slug.
     public let frameworkName: String
+    /// Resolved fallback reference-link definitions (e.g. `[SE-0300]: /docs/swift-evolution/0300-continuation/`) for legacy DB rows.
+    public let resolvedReferenceDefinitions: String
 
     /// Returns a copy carrying `frameworkTreeSrc` (for lazy interactive tree rendering on framework roots).
     public func withFrameworkTreeSrc(_ treeSrc: String?) -> WebDocumentView {
@@ -40,7 +43,8 @@ public struct WebDocumentView: Sendable {
             related: related,
             children: children,
             frameworkTreeSrc: treeSrc,
-            frameworkName: frameworkName
+            frameworkName: frameworkName,
+            resolvedReferenceDefinitions: resolvedReferenceDefinitions
         )
     }
 
@@ -70,6 +74,10 @@ public struct WebDocumentView: Sendable {
             document == nil ? [] : try CorpusQueryService.relatedDocuments(forKey: key, on: store.connection)
         let linked = Set(related.map(\.path))
         let children = try CorpusQueryService.childDocuments(of: key, on: store.connection)
+        let resolvedRefs = try resolveMissingProposalReferences(
+            in: records.compactMap(\.contentText),
+            on: store.connection
+        )
         var frameworkName = framework?.displayName ?? slug
         if frameworkName == slug {
             if let cachedTitle = rootTitlesBySlug?[slug] {
@@ -92,8 +100,33 @@ public struct WebDocumentView: Sendable {
             related: related,
             children: children.filter { !linked.contains($0.path) },
             frameworkTreeSrc: nil,
-            frameworkName: frameworkName
+            frameworkName: frameworkName,
+            resolvedReferenceDefinitions: resolvedRefs
         )
+    }
+
+    private static func resolveMissingProposalReferences(
+        in sectionTexts: [String],
+        on connection: SQLiteConnection
+    ) throws(SQLiteError) -> String {
+        let existing = MarkdownSanitizer.extractReferenceDefinitions(from: sectionTexts)
+        let missing = MarkdownSanitizer.unresolvedSEProposalNumbers(in: sectionTexts, existingDefinitions: existing)
+        guard !missing.isEmpty else { return "" }
+        var lines: [String] = []
+        lines.reserveCapacity(missing.count)
+        for num in missing {
+            let prefix = "swift-evolution/\(num)-%"
+            let row = try connection.queryOne(
+                "SELECT key FROM documents WHERE framework = 'swift-evolution' AND key LIKE ? LIMIT 1",
+                bindings: [.text(prefix)]
+            )
+            if let resolvedKey = try row?.text(at: 0) {
+                lines.append("[SE-\(num)]: /docs/\(resolvedKey)/")
+            } else {
+                lines.append("[SE-\(num)]: /search?q=SE-\(num)")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// Page title: the document's title, else the framework's display name.

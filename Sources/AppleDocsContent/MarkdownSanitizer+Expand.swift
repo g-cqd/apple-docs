@@ -151,4 +151,63 @@ extension MarkdownSanitizer {
         }
         return nil
     }
+
+    /// Collects all unique CommonMark reference-link definitions (`[label]: destination`) from
+    /// `texts` outside fenced code blocks, expanding collapsed single-line definitions first.
+    public static func extractReferenceDefinitions(from texts: [String]) -> String {
+        var defs: [String] = []
+        var seen: Set<String> = []
+        for rawText in texts where rawText.contains("]:") {
+            let text = expandCollapsedMarkdown(rawText)
+            for rawLine in text.split(separator: "\n", omittingEmptySubsequences: true) {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                guard line.hasPrefix("["),
+                    let close = line.range(of: "]: "),
+                    close.lowerBound > line.index(after: line.startIndex)
+                else { continue }
+                let label = line[line.index(after: line.startIndex) ..< close.lowerBound].lowercased()
+                guard !label.contains("["), !label.contains("]"), seen.insert(label).inserted else { continue }
+                let rest = line[close.upperBound...].trimmingCharacters(in: .whitespaces)
+                guard !rest.isEmpty, isLikelyLinkDestination(rest[...]) else { continue }
+                defs.append(line)
+            }
+        }
+        return defs.joined(separator: "\n")
+    }
+
+    /// Scans `texts` for Swift Evolution proposal references (`[SE-0300]`, `[...][SE-0300]`) whose
+    /// 4-digit proposal numbers are not already defined in `existingDefinitions`.
+    public static func unresolvedSEProposalNumbers(
+        in texts: [String],
+        existingDefinitions: String
+    ) -> [String] {
+        let lowerDefs = existingDefinitions.lowercased()
+        var found: [String] = []
+        var seen: Set<String> = []
+        for text in texts where text.contains("[SE-") || text.contains("[se-") {
+            var cursor = text.startIndex
+            while let open = text[cursor...].firstIndex(of: "[") {
+                let start = text.index(after: open)
+                guard text.distance(from: start, to: text.endIndex) >= 8 else { break }
+                let prefixEnd = text.index(start, offsetBy: 3)
+                let numEnd = text.index(prefixEnd, offsetBy: 4)
+                let closeIdx = numEnd
+                if text[start ..< prefixEnd].lowercased() == "se-",
+                    text[prefixEnd ..< numEnd].allSatisfy(\.isASCII),
+                    text[prefixEnd ..< numEnd].allSatisfy(\.isNumber),
+                    text[closeIdx] == "]"
+                {
+                    let num = String(text[prefixEnd ..< numEnd])
+                    let defNeedle = "[se-\(num)]:"
+                    if !lowerDefs.contains(defNeedle), seen.insert(num).inserted {
+                        found.append(num)
+                    }
+                    cursor = text.index(after: closeIdx)
+                } else {
+                    cursor = start
+                }
+            }
+        }
+        return found
+    }
 }

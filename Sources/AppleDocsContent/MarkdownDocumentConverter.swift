@@ -53,6 +53,10 @@ public enum MarkdownDocumentConverter: Sendable {
             builder.appendBlock(trimmed)
         }
 
+        let refDefs = MarkdownSanitizer.extractReferenceDefinitions(from: [cleaned])
+        if !refDefs.isEmpty {
+            builder.appendBlock(refDefs)
+        }
         let sections = builder.finish()
         let resolvedTitle = (title?.isEmpty == false) ? (title ?? fallbackTitle) : fallbackTitle
         let document = ConvertedDocument.makeRecord(

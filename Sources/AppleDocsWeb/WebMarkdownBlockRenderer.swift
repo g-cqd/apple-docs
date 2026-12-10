@@ -34,24 +34,7 @@ enum WebMarkdownBlockRenderer {
 
     /// Scans all section Markdown strings for CommonMark link reference definitions (`[label]: destination`).
     static func extractReferenceDefinitions(from texts: [String]) -> String {
-        var defs: [String] = []
-        var seen: Set<String> = []
-        for rawText in texts where rawText.contains("]:") {
-            let text = MarkdownSanitizer.expandCollapsedMarkdown(rawText)
-            for rawLine in text.split(separator: "\n", omittingEmptySubsequences: true) {
-                let line = rawLine.trimmingCharacters(in: .whitespaces)
-                guard line.hasPrefix("["),
-                    let close = line.range(of: "]: "),
-                    close.lowerBound > line.index(after: line.startIndex)
-                else { continue }
-                let label = line[line.index(after: line.startIndex) ..< close.lowerBound].lowercased()
-                guard !label.contains("["), !label.contains("]"), seen.insert(label).inserted else { continue }
-                let rest = line[close.upperBound...].trimmingCharacters(in: .whitespaces)
-                guard !rest.isEmpty, MarkdownSanitizer.isLikelyLinkDestination(rest[...]) else { continue }
-                defs.append(line)
-            }
-        }
-        return defs.joined(separator: "\n")
+        MarkdownSanitizer.extractReferenceDefinitions(from: texts)
     }
 
     static func render(_ text: String, context: Context = .none) -> String {
