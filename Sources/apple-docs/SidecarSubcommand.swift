@@ -23,6 +23,9 @@ struct SidecarSubcommand: ParsableCommand {
     @Option(name: .long, help: "Quantization bit width (4 or 2).")
     var bits = 4
 
+    @Flag(name: .long, help: "Omit the 1-bit sign plane (smaller file, slower full scan).")
+    var noSignPlane = false
+
     @Flag(name: .long, help: "Skip building if the sidecar already exists and only run --benchmark.")
     var benchmarkOnly = false
 
@@ -44,7 +47,7 @@ struct SidecarSubcommand: ParsableCommand {
                     toPath: sidecarPath,
                     bitWidth: bits,
                     centered: true,
-                    includeSignPlane: false
+                    includeSignPlane: !noSignPlane
                 )
             }
             let attrs = try? FileManager.default.attributesOfItem(atPath: sidecarPath)

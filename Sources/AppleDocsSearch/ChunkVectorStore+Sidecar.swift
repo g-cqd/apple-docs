@@ -15,7 +15,7 @@ extension ChunkVectorStore {
         toPath path: String,
         bitWidth: Int = 4,
         centered: Bool = true,
-        includeSignPlane: Bool = false
+        includeSignPlane: Bool = true
     ) throws -> Int {
         let dimsRaw = try connection.queryOne("SELECT value FROM snapshot_meta WHERE key = 'embed_dims'")?.text(at: 0)
         guard let dims = dimsRaw.flatMap(Int.init), dims >= 8, dims % 8 == 0 else {

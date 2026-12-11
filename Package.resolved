@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiSearch.git",
       "state" : {
-        "revision" : "8f5eab8df8aebe17865651962088275f179d8208",
-        "version" : "0.2.1"
+        "revision" : "71e4d71d0f5b11de1c1207b6d731a763b4f4553f",
+        "version" : "0.2.2"
       }
     },
     {

@@ -119,7 +119,13 @@ public enum SemanticCandidates {
         environment: [String: String]
     ) -> [Candidate]? {
         let shortlistSize = clamp(environment["APPLE_DOCS_SEMANTIC_SHORTLIST"], fallback: 200, range: 16 ... 5_000)
-        guard let hits = try? tq.search(query: vector, topK: shortlistSize, mode: .full(rescoreFactor: 4)) else {
+        let mode: TurboQuantSearchMode =
+            if environment["APPLE_DOCS_TQ_MODE"] == "full" || !tq.hasSignPlane {
+                .full(rescoreFactor: 4)
+            } else {
+                .staged(shortlistFactor: 4)
+            }
+        guard let hits = try? tq.search(query: vector, topK: shortlistSize, mode: mode) else {
             return nil
         }
         let scored = hits.compactMap { hit -> (index: Int, distance: Int, score: Double)? in
