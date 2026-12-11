@@ -12,7 +12,8 @@ extension WebCorpusLinkRewriter {
         jsonTexts: [String],
         sourceURL: String?,
         documentKey: String?,
-        on connection: SQLiteConnection
+        on connection: SQLiteConnection,
+        exportIndex: StaticSiteExportIndex? = nil
     ) throws(SQLiteError) -> [String: String] {
         let rawURLs = harvestURLs(markdownTexts: markdownTexts, jsonTexts: jsonTexts)
         guard !rawURLs.isEmpty else { return [:] }
@@ -24,26 +25,44 @@ extension WebCorpusLinkRewriter {
             guard !base.isEmpty, lookupsByBase[base] == nil else { continue }
             if let lookup = candidates(for: raw, sourceURL: sourceURL, documentKey: documentKey) {
                 lookupsByBase[base] = lookup
-                for k in lookup.exactKeys { allExactKeys.insert(k) }
+                if exportIndex == nil {
+                    for k in lookup.exactKeys { allExactKeys.insert(k) }
+                }
             }
         }
         guard !lookupsByBase.isEmpty else { return [:] }
 
+        if let exportIndex {
+            return try resolveLookups(
+                lookupsByBase,
+                exactLookup: { exportIndex.keysByLower[$0] },
+                legacyLookup: { exportIndex.firstKey(inFramework: $0, withLowerPrefix: $1) }
+            )
+        }
         let existing = try batchLookupKeys(Array(allExactKeys), on: connection)
+        return try resolveLookups(
+            lookupsByBase,
+            exactLookup: { existing[$0] },
+            legacyLookup: { fw, prefix throws(SQLiteError) in
+                try lookupLegacyNumericPrefix(framework: fw, prefix: prefix, on: connection)
+            }
+        )
+    }
+
+    private static func resolveLookups(
+        _ lookupsByBase: [String: CandidateLookup],
+        exactLookup: (String) -> String?,
+        legacyLookup: (String, String) throws(SQLiteError) -> String?
+    ) throws(SQLiteError) -> [String: String] {
         var rewritten: [String: String] = [:]
         rewritten.reserveCapacity(lookupsByBase.count)
-
         for (base, lookup) in lookupsByBase {
-            if let hit = lookup.exactKeys.lazy.compactMap({ existing[$0] }).first {
+            if let hit = lookup.exactKeys.lazy.compactMap(exactLookup).first {
                 rewritten[base] = WebDocPath.href(hit)
                 continue
             }
             if let legacy = lookup.legacyNumericPrefix,
-                let resolved = try lookupLegacyNumericPrefix(
-                    framework: legacy.framework,
-                    prefix: legacy.prefix,
-                    on: connection
-                )
+                let resolved = try legacyLookup(legacy.framework, legacy.prefix)
             {
                 rewritten[base] = WebDocPath.href(resolved)
             }

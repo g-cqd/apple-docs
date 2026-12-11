@@ -74,13 +74,58 @@ extension CorpusStore {
         return (try row.integer(at: 0), try Self.decodeDocument(row, offset: 1))
     }
 
+    /// Fetches documents and row IDs for `keys` in one `IN (...)` query (bounded batch size recommended).
+    public func documentsWithIDs(
+        forKeys keys: [String]
+    ) throws(SQLiteError) -> [String: (id: Int64, document: DocumentRecord)] {
+        guard !keys.isEmpty else { return [:] }
+        let placeholders = SQLiteConnection.placeholders(keys.count)
+        let rows = try connection.query(
+            "SELECT d.id, \(Self.documentColumnList) FROM documents d WHERE d.key IN (\(placeholders))",
+            bindings: keys.map(SQLiteValue.text)
+        )
+        var out: [String: (id: Int64, document: DocumentRecord)] = [:]
+        out.reserveCapacity(rows.count)
+        for row in rows {
+            let id = try row.integer(at: 0)
+            let doc = try Self.decodeDocument(row, offset: 1)
+            out[doc.key.rawValue] = (id, doc)
+        }
+        return out
+    }
+
+    /// Fetches all sections belonging to `documentIDs` in one `IN (...)` query, preserving `ORDER BY sort_order, id`.
+    public func sectionsByDocumentID(
+        forDocumentIDs documentIDs: [Int64]
+    ) throws(SQLiteError) -> [Int64: [DocumentSectionRecord]] {
+        guard !documentIDs.isEmpty else { return [:] }
+        let placeholders = SQLiteConnection.placeholders(documentIDs.count)
+        let rows = try connection.query(
+            """
+            SELECT document_id, section_kind, heading, content_text, content_json, sort_order
+            FROM document_sections
+            WHERE document_id IN (\(placeholders))
+            ORDER BY document_id, sort_order, id
+            """,
+            bindings: documentIDs.map(SQLiteValue.integer)
+        )
+        var grouped: [Int64: [DocumentSectionRecord]] = [:]
+        grouped.reserveCapacity(documentIDs.count)
+        for row in rows {
+            let docID = try row.integer(at: 0)
+            let section = try Self.decodeSection(row, offset: 1)
+            grouped[docID, default: []].append(section)
+        }
+        return grouped
+    }
+
     /// Fetches all sections belonging to `documentID`, ordered by `sort_order`.
     public func sections(forDocumentID documentID: Int64) throws(SQLiteError) -> [DocumentSectionRecord] {
         let rows = try connection.query(
             "SELECT section_kind, heading, content_text, content_json, sort_order FROM document_sections WHERE document_id = ? ORDER BY sort_order, id",
             bindings: [.integer(documentID)]
         )
-        return try rows.map(Self.decodeSection)
+        return try rows.map { row throws(SQLiteError) in try Self.decodeSection(row) }
     }
 
     /// Fetches all sections belonging to the document identified by `key`, ordered by `sort_order`.
@@ -89,7 +134,7 @@ extension CorpusStore {
             "SELECT s.section_kind, s.heading, s.content_text, s.content_json, s.sort_order FROM document_sections s JOIN documents d ON d.id = s.document_id WHERE d.key = ? ORDER BY s.sort_order, s.id",
             bindings: [.text(key.rawValue)]
         )
-        return try rows.map(Self.decodeSection)
+        return try rows.map { row throws(SQLiteError) in try Self.decodeSection(row) }
     }
 
     private static let upsertDocumentSQL = """
@@ -173,13 +218,13 @@ extension CorpusStore {
         return bindings
     }
 
-    private static func decodeSection(_ row: SQLiteRow) throws(SQLiteError) -> DocumentSectionRecord {
+    private static func decodeSection(_ row: SQLiteRow, offset: Int = 0) throws(SQLiteError) -> DocumentSectionRecord {
         DocumentSectionRecord(
-            sectionKind: try row.text(at: 0),
-            heading: try row.optionalText(at: 1),
-            contentText: try decodeTextOrUTF8Blob(row, column: 2) ?? "",
-            contentJSON: try decodeTextOrUTF8Blob(row, column: 3),
-            sortOrder: Int(try row.integer(at: 4))
+            sectionKind: try row.text(at: offset),
+            heading: try row.optionalText(at: offset + 1),
+            contentText: try decodeTextOrUTF8Blob(row, column: offset + 2) ?? "",
+            contentJSON: try decodeTextOrUTF8Blob(row, column: offset + 3),
+            sortOrder: Int(try row.integer(at: offset + 4))
         )
     }
 

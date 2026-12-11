@@ -101,16 +101,26 @@ public enum StaticSiteBuilder: Sendable {
         options: Options
     ) async throws -> BuildReport {
         let plan = try ExportPlan.load(databasePath: databasePath, options: options)
+        let exportIndex: StaticSiteExportIndex
+        do {
+            let store = try CorpusStore(path: databasePath, options: .readOnly)
+            defer { store.close() }
+            exportIndex = try StaticSiteExportIndex.load(on: store.connection)
+        } catch {
+            throw BuildError.database("\(error)")
+        }
         let pages = try await exportPages(
             plan.pageKeys,
             roots: plan.roots,
+            exportIndex: exportIndex,
             databasePath: databasePath,
             output: output,
             concurrency: options.concurrency
         )
-        try writeSiteFiles(
+        try await writeSiteFiles(
             plan: plan,
             exportedKeys: pages.exported,
+            exportIndex: exportIndex,
             databasePath: databasePath,
             output: output,
             options: options

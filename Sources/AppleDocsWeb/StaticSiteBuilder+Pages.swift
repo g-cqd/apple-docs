@@ -2,26 +2,27 @@ import AppleDocsCore
 import AppleDocsStorage
 
 extension StaticSiteBuilder {
-    /// Renders `keys` to `docs/<key>/index.html` with `concurrency` workers, each owning one read-only store
-    /// and a strided share of the keys. Top-level roots emit curated collection/tree pages plus their lazy
-    /// `/data/frameworks/<slug>/tree.<hash>.json` payload so interactive scopes work identically to `web serve`.
+    /// Renders `keys` to `docs/<key>/index.html` with `concurrency` workers using framework-contiguous
+    /// LPT-balanced partitions and a shared read-only ``StaticSiteExportIndex`` so each worker hits
+    /// contiguous SQLite B-tree pages and performs zero per-page SQLite queries for link verification,
+    /// child listings, or SE proposal references.
     static func exportPages(
         _ keys: [String],
         roots: [CorpusRootRecord],
+        exportIndex: StaticSiteExportIndex,
         databasePath: String,
         output: StaticSiteOutput,
         concurrency: Int
     ) async throws -> (exported: [String], failures: Int) {
-        let workers = max(1, min(concurrency, keys.count))
+        let partitions = partitionByFramework(keys, workers: max(1, min(concurrency, keys.count)))
         let rootsBySlug = Dictionary(roots.map { ($0.slug, $0) }, uniquingKeysWith: { _, latest in latest })
         return try await withThrowingTaskGroup(of: (exported: [String], failures: Int).self) { group in
-            for worker in 0 ..< workers {
+            for bucket in partitions where !bucket.isEmpty {
                 group.addTask {
-                    try exportSlice(
-                        keys,
-                        worker: worker,
-                        stride: workers,
+                    try exportBucket(
+                        bucket,
                         rootsBySlug: rootsBySlug,
+                        exportIndex: exportIndex,
                         databasePath: databasePath,
                         output: output
                     )
@@ -38,11 +39,44 @@ extension StaticSiteBuilder {
         }
     }
 
-    private static func exportSlice(
+    /// Groups keys by framework (keeping keys sorted within each framework for B-tree and directory locality)
+    /// and distributes chunks across `workers` using longest-processing-time-first balancing.
+    private static func partitionByFramework(_ keys: [String], workers: Int) -> [[String]] {
+        guard workers > 1, !keys.isEmpty else { return keys.isEmpty ? [] : [keys] }
+        var byFramework: [String: [String]] = [:]
+        for key in keys {
+            let slug = key.split(separator: "/").first.map(String.init) ?? key
+            byFramework[slug, default: []].append(key)
+        }
+        let targetChunk = max(64, (keys.count + workers * 4 - 1) / (workers * 4))
+        var chunks: [[String]] = []
+        for (_, fwKeys) in byFramework.sorted(by: { $0.value.count > $1.value.count }) {
+            let sorted = fwKeys.sorted()
+            var start = 0
+            while start < sorted.count {
+                let end = min(start + targetChunk, sorted.count)
+                chunks.append(Array(sorted[start ..< end]))
+                start = end
+            }
+        }
+        chunks.sort { $0.count > $1.count }
+        var buckets = Array(repeating: [String](), count: workers)
+        var loads = Array(repeating: 0, count: workers)
+        for chunk in chunks {
+            var lightest = 0
+            for idx in 1 ..< workers where loads[idx] < loads[lightest] {
+                lightest = idx
+            }
+            buckets[lightest].append(contentsOf: chunk)
+            loads[lightest] += chunk.count
+        }
+        return buckets
+    }
+
+    private static func exportBucket(
         _ keys: [String],
-        worker: Int,
-        stride step: Int,
         rootsBySlug: [String: CorpusRootRecord],
+        exportIndex: StaticSiteExportIndex,
         databasePath: String,
         output: StaticSiteOutput
     ) throws -> (exported: [String], failures: Int) {
@@ -51,30 +85,76 @@ extension StaticSiteBuilder {
             throw BuildError.database("\(error)")
         }
         defer { store.close() }
-        var rootTitlesBySlug: [String: String] = [:]
+
         var exported: [String] = []
+        exported.reserveCapacity(keys.count)
         var failures = 0
-        for index in Swift.stride(from: worker, to: keys.count, by: step) {
-            do {
-                let key = try DocumentKey(keys[index])
-                let slug = key.rootSlug
-                if !key.rawValue.contains("/"),
-                    try exportRootCollectionIfPresent(slug: slug, store: store, output: output)
-                {
-                    exported.append(key.rawValue)
+        var leafKeys: [String] = []
+        leafKeys.reserveCapacity(keys.count)
+
+        for rawKey in keys {
+            if !rawKey.contains("/") {
+                do {
+                    let key = try DocumentKey(rawKey)
+                    if try exportRootCollectionIfPresent(slug: key.rootSlug, store: store, output: output) {
+                        exported.append(key.rawValue)
+                        continue
+                    }
+                } catch {
+                    failures += 1
                     continue
                 }
-                if rootsBySlug[slug]?.displayName == slug, rootTitlesBySlug[slug] == nil,
-                    let rootKey = try? DocumentKey(slug)
-                {
-                    rootTitlesBySlug[slug] = (try? store.document(forKey: rootKey))?.title ?? slug
-                }
+            }
+            leafKeys.append(rawKey)
+        }
+
+        var offset = 0
+        while offset < leafKeys.count {
+            let end = min(offset + 256, leafKeys.count)
+            let batch = Array(leafKeys[offset ..< end])
+            offset = end
+            let res = exportLeafBatch(
+                batch,
+                store: store,
+                rootsBySlug: rootsBySlug,
+                exportIndex: exportIndex,
+                output: output
+            )
+            exported.append(contentsOf: res.exported)
+            failures += res.failures
+        }
+        return (exported, failures)
+    }
+
+    private static func exportLeafBatch(
+        _ batch: [String],
+        store: CorpusStore,
+        rootsBySlug: [String: CorpusRootRecord],
+        exportIndex: StaticSiteExportIndex,
+        output: StaticSiteOutput
+    ) -> (exported: [String], failures: Int) {
+        let docsByKey = (try? store.documentsWithIDs(forKeys: batch)) ?? [:]
+        let sectionsByID = (try? store.sectionsByDocumentID(forDocumentIDs: docsByKey.values.map(\.id))) ?? [:]
+        let relatedByKey = (try? exportIndex.relatedDocumentsByKey(forKeys: batch, on: store.connection)) ?? [:]
+        var exported: [String] = []
+        exported.reserveCapacity(batch.count)
+        var failures = 0
+        for rawKey in batch {
+            do {
+                let key = try DocumentKey(rawKey)
+                let found = docsByKey[key.rawValue]
+                let source = WebDocumentView.BatchedSource(
+                    document: found?.document,
+                    sections: found.flatMap { sectionsByID[$0.id] } ?? [],
+                    related: found == nil ? [] : (relatedByKey[key.rawValue] ?? [])
+                )
                 guard
-                    let view = try WebDocumentView.load(
+                    let view = try WebDocumentView.loadBatched(
                         key: key,
-                        store: store,
+                        source: source,
                         rootsBySlug: rootsBySlug,
-                        rootTitlesBySlug: rootTitlesBySlug
+                        exportIndex: exportIndex,
+                        on: store.connection
                     )
                 else {
                     failures += 1

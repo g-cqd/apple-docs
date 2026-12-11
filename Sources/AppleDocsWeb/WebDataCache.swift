@@ -92,8 +92,16 @@ final class WebDataCache: Sendable {
         }
     }
 
-    static func buildSearchArtifacts(on connection: SQLiteConnection) throws -> SearchArtifacts {
-        let (titleCount, titleBytes) = try buildTitleIndex(on: connection)
+    static func buildSearchArtifacts(
+        on connection: SQLiteConnection,
+        exportIndex: StaticSiteExportIndex? = nil
+    ) throws -> SearchArtifacts {
+        let (titleCount, titleBytes) =
+            if let exportIndex {
+                buildTitleIndex(from: exportIndex)
+            } else {
+                try buildTitleIndex(on: connection)
+            }
         let titleHash = shortSHA256(titleBytes)
         let (aliasCount, aliasBytes) = try buildAliasMap(on: connection)
         let aliasHash = shortSHA256(aliasBytes)
@@ -122,27 +130,46 @@ final class WebDataCache: Sendable {
         return FrameworkTreeEntry(hash: shortSHA256(bytes), bytes: bytes)
     }
 
+    private static func buildTitleIndex(from exportIndex: StaticSiteExportIndex) -> (Int, [UInt8]) {
+        encodeTitleIndex(exportIndex.searchRows)
+    }
+
     private static func buildTitleIndex(on connection: SQLiteConnection) throws -> (Int, [UInt8]) {
-        let rows = try connection.query(
+        let sqlRows = try connection.query(
             "SELECT key, title, abstract_text, framework, kind, role_heading FROM documents ORDER BY key"
         )
+        let rows = try sqlRows.map { row throws(SQLiteError) -> StaticSiteExportIndex.SearchRow in
+            StaticSiteExportIndex.SearchRow(
+                key: try row.text(at: 0),
+                title: try row.text(at: 1),
+                rawAbstract: try row.optionalText(at: 2) ?? "",
+                framework: try row.optionalText(at: 3),
+                kind: try row.optionalText(at: 4) ?? "",
+                roleHeading: try row.optionalText(at: 5) ?? ""
+            )
+        }
+        return encodeTitleIndex(rows)
+    }
+
+    private static func encodeTitleIndex(_ rows: [StaticSiteExportIndex.SearchRow]) -> (Int, [UInt8]) {
         var frameworksSet: Set<String> = []
         var keys: [JSONValue] = []
         var titles: [JSONValue] = []
         var abstracts: [JSONValue] = []
-        var rawFrameworks: [String?] = []
         var kinds: [JSONValue] = []
         var roleHeadings: [JSONValue] = []
+        keys.reserveCapacity(rows.count)
+        titles.reserveCapacity(rows.count)
+        abstracts.reserveCapacity(rows.count)
+        kinds.reserveCapacity(rows.count)
+        roleHeadings.reserveCapacity(rows.count)
         for row in rows {
-            let abstract = try row.optionalText(at: 2) ?? ""
-            let fw = try row.optionalText(at: 3)
-            if let fw, !fw.isEmpty { frameworksSet.insert(fw) }
-            keys.append(.string(try row.text(at: 0)))
-            titles.append(.string(try row.text(at: 1)))
-            abstracts.append(.string(String(decoding: Array(abstract.utf16.prefix(80)), as: UTF16.self)))
-            rawFrameworks.append(fw)
-            kinds.append(.string(try row.optionalText(at: 4) ?? ""))
-            roleHeadings.append(.string(try row.optionalText(at: 5) ?? ""))
+            if let fw = row.framework, !fw.isEmpty { frameworksSet.insert(fw) }
+            keys.append(.string(row.key))
+            titles.append(.string(row.title))
+            abstracts.append(.string(String(decoding: Array(row.rawAbstract.utf16.prefix(80)), as: UTF16.self)))
+            kinds.append(.string(row.kind))
+            roleHeadings.append(.string(row.roleHeading))
         }
         let frameworks = frameworksSet.sorted()
         let fwIndex = Dictionary(uniqueKeysWithValues: frameworks.enumerated().map { ($1, $0) })
@@ -152,7 +179,7 @@ final class WebDataCache: Sendable {
             "keys": .array(keys),
             "titles": .array(titles),
             "abstracts": .array(abstracts),
-            "fwIndices": .array(rawFrameworks.map { .int(Int64($0.flatMap { fwIndex[$0] } ?? -1)) }),
+            "fwIndices": .array(rows.map { .int(Int64($0.framework.flatMap { fwIndex[$0] } ?? -1)) }),
             "kinds": .array(kinds),
             "roleHeadings": .array(roleHeadings)
         ]

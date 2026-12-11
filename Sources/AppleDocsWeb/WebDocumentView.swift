@@ -75,22 +75,7 @@ public struct WebDocumentView: Sendable {
         let records = try found.map { item throws(SQLiteError) in try store.sections(forDocumentID: item.id) } ?? []
         let related =
             document == nil ? [] : try CorpusQueryService.relatedDocuments(forKey: key, on: store.connection)
-        let linked = Set(related.map(\.path))
         let children = try CorpusQueryService.childDocuments(of: key, on: store.connection)
-        let markdownTexts =
-            records.compactMap(\.contentText)
-            + (document?.abstractText.map { [$0] } ?? [])
-        let resolvedRefs = try resolveMissingProposalReferences(
-            in: markdownTexts,
-            on: store.connection
-        )
-        let rewrittenLinks = try WebCorpusLinkRewriter.buildRewriteMap(
-            markdownTexts: markdownTexts + (resolvedRefs.isEmpty ? [] : [resolvedRefs]),
-            jsonTexts: records.compactMap(\.contentJSON),
-            sourceURL: document?.url,
-            documentKey: key.rawValue,
-            on: store.connection
-        )
         var frameworkName = framework?.displayName ?? slug
         if frameworkName == slug {
             if let cachedTitle = rootTitlesBySlug?[slug] {
@@ -100,6 +85,79 @@ public struct WebDocumentView: Sendable {
                 frameworkName = rootDocument?.title ?? slug
             }
         }
+        return try assemble(
+            key: key,
+            document: document,
+            records: records,
+            framework: framework,
+            frameworkName: frameworkName,
+            related: related,
+            children: children,
+            exportIndex: nil,
+            on: store.connection
+        )
+    }
+
+    struct BatchedSource {
+        let document: DocumentRecord?
+        let sections: [DocumentSectionRecord]
+        let related: [PublicRelatedDocument]
+    }
+
+    static func loadBatched(
+        key: DocumentKey,
+        source: BatchedSource,
+        rootsBySlug: [String: CorpusRootRecord],
+        exportIndex: StaticSiteExportIndex,
+        on connection: SQLiteConnection
+    ) throws(SQLiteError) -> WebDocumentView? {
+        let slug = key.rootSlug
+        let framework = rootsBySlug[slug].map(PublicFrameworkSummary.init)
+        guard source.document != nil || (framework != nil && key.rawValue == slug) else { return nil }
+        let displayName = framework?.displayName ?? slug
+        let frameworkName = displayName == slug ? (exportIndex.rootTitlesBySlug[slug] ?? slug) : displayName
+        return try assemble(
+            key: key,
+            document: source.document,
+            records: source.sections,
+            framework: framework,
+            frameworkName: frameworkName,
+            related: source.related,
+            children: exportIndex.children(of: key),
+            exportIndex: exportIndex,
+            on: connection
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func assemble(
+        key: DocumentKey,
+        document: DocumentRecord?,
+        records: [DocumentSectionRecord],
+        framework: PublicFrameworkSummary?,
+        frameworkName: String,
+        related: [PublicRelatedDocument],
+        children: [PublicDocumentSummary],
+        exportIndex: StaticSiteExportIndex?,
+        on connection: SQLiteConnection
+    ) throws(SQLiteError) -> WebDocumentView {
+        let linked = Set(related.map(\.path))
+        let markdownTexts =
+            records.compactMap(\.contentText)
+            + (document?.abstractText.map { [$0] } ?? [])
+        let resolvedRefs = try resolveMissingProposalReferences(
+            in: markdownTexts,
+            exportIndex: exportIndex,
+            on: connection
+        )
+        let rewrittenLinks = try WebCorpusLinkRewriter.buildRewriteMap(
+            markdownTexts: markdownTexts + (resolvedRefs.isEmpty ? [] : [resolvedRefs]),
+            jsonTexts: records.compactMap(\.contentJSON),
+            sourceURL: document?.url,
+            documentKey: key.rawValue,
+            on: connection,
+            exportIndex: exportIndex
+        )
         return WebDocumentView(
             key: key,
             detail: document.map { PublicDocumentDetail(document: $0, sections: records) },
@@ -121,6 +179,7 @@ public struct WebDocumentView: Sendable {
 
     private static func resolveMissingProposalReferences(
         in sectionTexts: [String],
+        exportIndex: StaticSiteExportIndex?,
         on connection: SQLiteConnection
     ) throws(SQLiteError) -> String {
         let existing = MarkdownSanitizer.extractReferenceDefinitions(from: sectionTexts)
@@ -129,12 +188,20 @@ public struct WebDocumentView: Sendable {
         var lines: [String] = []
         lines.reserveCapacity(missing.count)
         for num in missing {
-            let prefix = "swift-evolution/\(num)-%"
-            let row = try connection.queryOne(
-                "SELECT key FROM documents WHERE framework = 'swift-evolution' AND key LIKE ? LIMIT 1",
-                bindings: [.text(prefix)]
-            )
-            if let resolvedKey = try row?.text(at: 0) {
+            let resolvedKey: String?
+            if let exportIndex {
+                resolvedKey = exportIndex.firstKey(
+                    inFramework: "swift-evolution",
+                    withLowerPrefix: "swift-evolution/\(num)-"
+                )
+            } else {
+                let row = try connection.queryOne(
+                    "SELECT key FROM documents WHERE framework = 'swift-evolution' AND key LIKE ? LIMIT 1",
+                    bindings: [.text("swift-evolution/\(num)-%")]
+                )
+                resolvedKey = try row?.text(at: 0)
+            }
+            if let resolvedKey {
                 lines.append("[SE-\(num)]: /docs/\(resolvedKey)/")
             } else {
                 lines.append("[SE-\(num)]: /search?q=SE-\(num)")

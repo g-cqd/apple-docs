@@ -16,10 +16,32 @@ enum StaticSearchIndex {
         let roleHeading: String
     }
 
+    static func build(keys: [String], from exportIndex: StaticSiteExportIndex) -> String {
+        let allowed = Set(keys)
+        var rows: [Row] = []
+        rows.reserveCapacity(min(keys.count, exportIndex.searchRows.count))
+        for item in exportIndex.searchRows where allowed.contains(item.key) {
+            let plain =
+                item.rawAbstract.isEmpty
+                ? ""
+                : (MarkdownSanitizer.extractPlainAbstract(item.rawAbstract) ?? "")
+            rows.append(
+                Row(
+                    key: item.key,
+                    title: item.title,
+                    abstract: String(decoding: Array(plain.utf16.prefix(80)), as: UTF16.self),
+                    framework: item.framework,
+                    kind: item.kind,
+                    roleHeading: item.roleHeading
+                )
+            )
+        }
+        return encode(rows)
+    }
+
     static func build(keys: [String], databasePath: String) throws -> String {
         let store = try CorpusStore(path: databasePath, options: .readOnly)
         defer { store.close() }
-        // Batched key lookups keep memory proportional to the exported pages, not the whole corpus.
         var rows: [Row] = []
         rows.reserveCapacity(keys.count)
         let sorted = keys.sorted()
@@ -47,6 +69,10 @@ enum StaticSearchIndex {
                 )
             }
         }
+        return encode(rows)
+    }
+
+    private static func encode(_ rows: [Row]) -> String {
         let frameworks = Array(Set(rows.compactMap(\.framework))).sorted()
         let position = Dictionary(uniqueKeysWithValues: frameworks.enumerated().map { ($1, $0) })
         func column(_ value: (Row) -> String) -> JSONValue { .array(rows.map { .string(value($0)) }) }

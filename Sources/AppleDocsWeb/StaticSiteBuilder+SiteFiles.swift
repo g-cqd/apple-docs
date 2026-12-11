@@ -9,20 +9,21 @@ extension StaticSiteBuilder {
     static func writeSiteFiles(
         plan: ExportPlan,
         exportedKeys: [String],
+        exportIndex: StaticSiteExportIndex,
         databasePath: String,
         output: StaticSiteOutput,
         options: Options
-    ) throws {
+    ) async throws {
         let base = options.site.baseURL
         func write(_ text: String, _ path: String) throws { try output.write(Array(text.utf8), to: path) }
         func page(_ html: String, _ path: String) throws { try output.writeHTML(html, to: path) }
 
         try writeCoreHTMLPages(plan: plan, output: output, page: page)
         try write(
-            try StaticSearchIndex.build(keys: exportedKeys, databasePath: databasePath),
+            StaticSearchIndex.build(keys: exportedKeys, from: exportIndex),
             "search/title-index.json"
         )
-        try writeSearchWorkerArtifacts(databasePath: databasePath, output: output)
+        try writeSearchWorkerArtifacts(databasePath: databasePath, exportIndex: exportIndex, output: output)
         for (name, asset) in WebAssetCatalog.assets { try output.write(asset.bytes, to: "assets/\(name)") }
         try output.write(WebAssetCatalog.searchWorker.bytes, to: "worker/search-worker.js")
         try write(WebAgentReadiness.robotsTxt(baseURL: base), "robots.txt")
@@ -64,17 +65,23 @@ extension StaticSiteBuilder {
             let paths = (byFramework[slug] ?? []).map { WebDocPath.href($0) }
             try write(WebSitemap.urlSetXML(baseURL: base, paths: paths), "sitemaps/\(slug).xml")
         }
-        try writeAssetPages(databasePath: databasePath, output: output, resourcesDirectory: options.resourcesDirectory)
-        try write("apple-docs static export\n", markerFileName)
+        try await writeAssetPages(
+            databasePath: databasePath,
+            output: output,
+            resourcesDirectory: options.resourcesDirectory,
+            concurrency: options.concurrency
+        )
+        try output.writeMarkerManifest(to: markerFileName)
     }
 
     private static func writeSearchWorkerArtifacts(
         databasePath: String,
+        exportIndex: StaticSiteExportIndex,
         output: StaticSiteOutput
     ) throws {
         let store = try CorpusStore(path: databasePath, options: .readOnly)
         defer { store.close() }
-        let artifacts = try WebDataCache.buildSearchArtifacts(on: store.connection)
+        let artifacts = try WebDataCache.buildSearchArtifacts(on: store.connection, exportIndex: exportIndex)
         try output.write(artifacts.manifestJSON, to: "data/search/search-manifest.json")
         try output.write(artifacts.titleIndexJSON, to: "data/search/title-index.\(artifacts.titleIndexHash).json")
         try output.write(artifacts.aliasesJSON, to: "data/search/aliases.\(artifacts.aliasesHash).json")
@@ -83,26 +90,43 @@ extension StaticSiteBuilder {
     private static func writeAssetPages(
         databasePath: String,
         output: StaticSiteOutput,
-        resourcesDirectory: String?
-    ) throws {
+        resourcesDirectory: String?,
+        concurrency: Int
+    ) async throws {
         let store = try CorpusStore(path: databasePath, options: .readOnly)
         defer { store.close() }
         let symbols = try AssetQueryService.searchSFSymbols(query: "", limit: 300, on: store.connection)
         let families = try AssetQueryService.listAppleFonts(on: store.connection)
         let resources = resourcesDirectory ?? CorpusPaths.defaultResourcesDirectory()
-        var rendered: [PublicSFSymbol] = []
-        for symbol in symbols {
-            guard
-                let svg = try? AssetRenderService.renderSFSymbolSVG(
-                    name: symbol.name,
-                    scope: symbol.scope,
-                    size: 64,
-                    resourcesDirectory: resources
-                )
-            else { continue }
-            try output.write(Array(svg.utf8), to: "symbols/\(symbol.scope)/\(symbol.name).svg")
-            rendered.append(symbol)
+
+        let workers = max(1, min(concurrency, symbols.count))
+        var renderedByIndex: [Int: PublicSFSymbol] = [:]
+        renderedByIndex.reserveCapacity(symbols.count)
+        try await withThrowingTaskGroup(of: [(Int, PublicSFSymbol)].self) { group in
+            for worker in 0 ..< workers {
+                group.addTask {
+                    var local: [(Int, PublicSFSymbol)] = []
+                    for idx in Swift.stride(from: worker, to: symbols.count, by: workers) {
+                        let symbol = symbols[idx]
+                        guard
+                            let svg = try? AssetRenderService.renderSFSymbolSVG(
+                                name: symbol.name,
+                                scope: symbol.scope,
+                                size: 64,
+                                resourcesDirectory: resources
+                            )
+                        else { continue }
+                        try output.write(Array(svg.utf8), to: "symbols/\(symbol.scope)/\(symbol.name).svg")
+                        local.append((idx, symbol))
+                    }
+                    return local
+                }
+            }
+            for try await batch in group {
+                for (idx, sym) in batch { renderedByIndex[idx] = sym }
+            }
         }
+        let rendered = symbols.indices.compactMap { renderedByIndex[$0] }
         let symbolsPage = WebHTMLRenderer.renderSymbolsPage(
             query: "",
             scope: "public",

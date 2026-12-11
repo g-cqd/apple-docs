@@ -85,7 +85,12 @@ extension WebScopeGrouping {
             let label = map[part] ?? (part.isEmpty ? "Other" : part)
             buckets[label, default: []].append(entry(from: d))
         }
-        return buckets.keys.sorted { (order[$0] ?? 99) < (order[$1] ?? 99) }
+        return buckets.keys
+            .sorted { lhs, rhs in
+                let lo = order[lhs] ?? 99
+                let ro = order[rhs] ?? 99
+                return lo != ro ? lo < ro : lhs < rhs
+            }
             .map { label in
                 Group(id: "part-\(WebHTMLRenderer.slugify(label))", label: label, entries: buckets[label] ?? [])
             }
