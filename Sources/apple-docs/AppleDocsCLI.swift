@@ -22,6 +22,7 @@ struct AppleDocsCLI: AsyncParsableCommand {
             SetupSubcommand.self,
             SyncSubcommand.self,
             ConsolidateSubcommand.self,
+            SidecarSubcommand.self,
             MCPSubcommand.self,
             WebSubcommand.self
         ]

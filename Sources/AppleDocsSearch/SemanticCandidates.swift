@@ -1,18 +1,18 @@
 import AemiSearch
 import AemiVector
 import AppleDocsKernels
-import AppleDocsStorage
+public import AppleDocsStorage
 import Foundation
 
 /// Semantic candidate retrieval: asymmetric 4-bit query × 1-bit document BBQ/RaBitQ shortlist
 /// (default, powered by `AemiSearch.BinaryVectorScorer.shortlistAsymmetric4Bit`; +12 pts Recall@10
 /// over symmetric Hamming with zero re-indexing; `APPLE_DOCS_BBQ=off` reverts to symmetric Hamming),
 /// followed by int8 dot-product rescoring, best chunk per document, and top `topK` by score.
-enum SemanticCandidates {
-    struct Candidate {
-        let documentID: Int64
-        let distance: Int
-        let score: Double
+public enum SemanticCandidates {
+    public struct Candidate: Sendable {
+        public let documentID: Int64
+        public let distance: Int
+        public let score: Double
         /// The winning entry's packed sign bits (for MMR diversity).
         let bits: ArraySlice<UInt8>
     }
@@ -22,7 +22,7 @@ enum SemanticCandidates {
         let distance: Int
     }
 
-    static func candidates(
+    public static func candidates(
         query vector: [Float],
         store: ChunkVectorStore,
         topK: Int = 50,

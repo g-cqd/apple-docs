@@ -5,6 +5,7 @@ import AppleDocsOutput
 import AppleDocsSearch
 import AppleDocsStorage
 import ArgumentParser
+import Foundation
 
 /// `apple-docs search <query>` subcommand with framework, kind, language, deprecation, and OS filters.
 // @dl:accept -- ArgumentParser @Option property declarations share the ParsableCommand shape
@@ -52,17 +53,23 @@ struct SearchSubcommand: ParsableCommand {
         )
         try common.runQuery(
             { store in
-                let semantic = Self.loadSemanticIfAvailable(on: store.connection)
+                let dbPath = common.db ?? CorpusPaths.defaultDatabasePath()
+                let semantic = Self.loadSemanticIfAvailable(on: store.connection, databasePath: dbPath)
                 return try CorpusQueryService.search(request, semantic: semantic, on: store.connection)
             },
             formatText: PublicTextFormatter.formatSearchResults
         )
     }
 
-    private static func loadSemanticIfAvailable(on connection: SQLiteConnection) -> CorpusSearch.Semantic? {
+    private static func loadSemanticIfAvailable(
+        on connection: SQLiteConnection,
+        databasePath: String
+    ) -> CorpusSearch.Semantic? {
         let modelDir = CorpusPaths.defaultModelDirectory()
+        let sidecarPath = databasePath + ".atq"
+        let sidecar = FileManager.default.fileExists(atPath: sidecarPath) ? sidecarPath : nil
         guard let embedder = try? Model2VecEmbedder(modelDirectory: modelDir),
-            let store = (try? ChunkVectorStore.load(from: connection)) ?? nil
+            let store = (try? ChunkVectorStore.load(from: connection, turboQuantSidecarPath: sidecar)) ?? nil
         else { return nil }
         return CorpusSearch.Semantic(embed: { embedder.embed($0) }, store: store)
     }
