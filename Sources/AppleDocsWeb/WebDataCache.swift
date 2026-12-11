@@ -139,14 +139,7 @@ final class WebDataCache: Sendable {
             "SELECT key, title, abstract_text, framework, kind, role_heading FROM documents ORDER BY key"
         )
         let rows = try sqlRows.map { row throws(SQLiteError) -> StaticSiteExportIndex.SearchRow in
-            StaticSiteExportIndex.SearchRow(
-                key: try row.text(at: 0),
-                title: try row.text(at: 1),
-                rawAbstract: try row.optionalText(at: 2) ?? "",
-                framework: try row.optionalText(at: 3),
-                kind: try row.optionalText(at: 4) ?? "",
-                roleHeading: try row.optionalText(at: 5) ?? ""
-            )
+            try StaticSiteExportIndex.SearchRow(from: row)
         }
         return encodeTitleIndex(rows)
     }

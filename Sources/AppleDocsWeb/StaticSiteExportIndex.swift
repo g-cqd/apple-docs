@@ -15,6 +15,15 @@ struct StaticSiteExportIndex: Sendable {
         let framework: String?
         let kind: String
         let roleHeading: String
+
+        init(from row: SQLiteRow) throws(SQLiteError) {
+            self.key = try row.text(at: 0)
+            self.title = try row.text(at: 1)
+            self.rawAbstract = try row.optionalText(at: 2) ?? ""
+            self.framework = try row.optionalText(at: 3)
+            self.kind = try row.optionalText(at: 4) ?? ""
+            self.roleHeading = try row.optionalText(at: 5) ?? ""
+        }
     }
 
     struct LowerKeyEntry: Sendable {
@@ -49,14 +58,7 @@ struct StaticSiteExportIndex: Sendable {
         searchRows.reserveCapacity(sqlRows.count)
 
         for row in sqlRows {
-            let item = SearchRow(
-                key: try row.text(at: 0),
-                title: try row.text(at: 1),
-                rawAbstract: try row.optionalText(at: 2) ?? "",
-                framework: try row.optionalText(at: 3),
-                kind: try row.optionalText(at: 4) ?? "",
-                roleHeading: try row.optionalText(at: 5) ?? ""
-            )
+            let item = try SearchRow(from: row)
             let lower = item.key.lowercased()
             keysByLower[lower] = item.key
             titleByKey[item.key] = item.title
