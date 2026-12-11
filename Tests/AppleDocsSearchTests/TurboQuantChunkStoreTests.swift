@@ -92,4 +92,47 @@ struct TurboQuantChunkStoreTests {
         #expect(tqR10 > bbqR10 + 0.25)
         #expect(tqR10 > 0.80)
     }
+
+    @Test func `buildTurboQuantSidecar streams vec_i8 from SQLite and writes CRC32C-verified .atq`() throws {
+        let db = try SQLiteConnection(path: ":memory:")
+        try db.execute("CREATE TABLE snapshot_meta (key TEXT PRIMARY KEY, value TEXT)")
+        try db.execute("INSERT INTO snapshot_meta VALUES ('embed_dims', '128')")
+        try db.execute(
+            "CREATE TABLE document_chunks (chunk_id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL, ord INTEGER NOT NULL, vec_bin BLOB NOT NULL, vec_i8 BLOB)"
+        )
+        let dim = 128
+        let count = 200
+        let vectors = Self.makeAnisotropic(count: count, dim: dim, seed: 0xAD0C_5742_0001)
+        for (i, v) in vectors.enumerated() {
+            var bits = [UInt8](repeating: 0, count: dim / 8)
+            var mx: Float = 0
+            for j in 0 ..< dim {
+                if v[j] >= 0 { bits[j >> 3] |= UInt8(1 << (j & 7)) }
+                mx = max(mx, abs(v[j]))
+            }
+            let scale = max(mx / 127.0, 1e-12)
+            let inv = 1.0 / scale
+            var payload = [UInt8](repeating: 0, count: dim + 4)
+            for j in 0 ..< dim {
+                payload[j] = UInt8(bitPattern: Int8(max(-127, min(127, Int((v[j] * inv).rounded())))))
+            }
+            let sb = scale.bitPattern
+            payload[dim] = UInt8(truncatingIfNeeded: sb)
+            payload[dim + 1] = UInt8(truncatingIfNeeded: sb >> 8)
+            payload[dim + 2] = UInt8(truncatingIfNeeded: sb >> 16)
+            payload[dim + 3] = UInt8(truncatingIfNeeded: sb >> 24)
+            try db.execute(
+                "INSERT INTO document_chunks (chunk_id, document_id, ord, vec_bin, vec_i8) VALUES (?, ?, 0, ?, ?)",
+                bindings: [.integer(Int64(i + 1)), .integer(Int64(2000 + i)), .blob(bits), .blob(payload)]
+            )
+        }
+        let sidecar = "/tmp/apple-docs-build-sidecar-\(ProcessInfo.processInfo.processIdentifier).atq"
+        defer { try? FileManager.default.removeItem(atPath: sidecar) }
+        let written = try ChunkVectorStore.buildTurboQuantSidecar(from: db, toPath: sidecar)
+        #expect(written == count)
+        let store = try #require(try ChunkVectorStore.load(from: db, turboQuantSidecarPath: sidecar))
+        #expect(store.turboQuant?.count == count)
+        let hits = SemanticCandidates.candidates(query: vectors[42], store: store, topK: 5, on: db)
+        #expect(hits.first?.documentID == 2042)
+    }
 }

@@ -130,7 +130,11 @@ private actor SemanticStateActor {
             return nil
         }
         defer { conn.close() }
-        guard !Task.isCancelled, let store = (try? ChunkVectorStore.load(from: conn)) ?? nil else { return nil }
+        let sidecarPath = databasePath + ".atq"
+        let sidecar = FileManager.default.fileExists(atPath: sidecarPath) ? sidecarPath : nil
+        guard !Task.isCancelled,
+            let store = (try? ChunkVectorStore.load(from: conn, turboQuantSidecarPath: sidecar)) ?? nil
+        else { return nil }
         return CorpusSearch.Semantic(embed: { embedder.embed($0) }, store: store)
     }
 }
