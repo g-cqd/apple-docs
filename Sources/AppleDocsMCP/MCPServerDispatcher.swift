@@ -1,7 +1,7 @@
 public import AemiJSONCore
 public import AemiJSONRPC
 import AemiMCP
-import AppleDocsCommands
+public import AppleDocsCommands
 import AppleDocsCore
 import Foundation
 import OrderedCollections
@@ -23,6 +23,7 @@ public final class MCPServerDispatcher: Sendable {
         [protocolVersion] + MCPProtocolVersion.supported.filter { $0 != protocolVersion }
 
     let reader: CorpusReaderHandle
+    let federated: FederatedCorpusService?
     let markdownCache: BoundedLRUCache<String, String>
     let renderPermits: AsyncPermitPool
     /// Tool result cache (`nil` when `APPLE_DOCS_MCP_CACHE=off`).
@@ -45,6 +46,7 @@ public final class MCPServerDispatcher: Sendable {
             maxReaders: maxReaders,
             highMemory: highMemory
         )
+        self.federated = nil
         self.markdownCache = BoundedLRUCache(capacity: cacheCapacity)
         self.renderPermits = AsyncPermitPool(limit: maxConcurrentRenders)
         let stamp = CorpusStamp(databasePath: databasePath)
@@ -56,6 +58,28 @@ public final class MCPServerDispatcher: Sendable {
                 stamp: { stamp.current() },
                 now: { CorpusStamp.monotonicMilliseconds() }
             )
+        protocolServer.install(makeProtocolServer())
+    }
+
+    /// Creates a federated dispatcher backed by a remote `apple-docs` instance (with optional local
+    /// whole-database fallback when offline) and zero or more local/project extensions.
+    public init(
+        federated: FederatedCorpusService,
+        resourcesDirectory: String? = nil,
+        cacheCapacity: Int = 256,
+        maxConcurrentRenders: Int = 4
+    ) {
+        self.federated = federated
+        self.reader =
+            federated.localOfficialReader
+            ?? CorpusReaderHandle(
+                databasePath: federated.configuration.databasePath ?? CorpusPaths.defaultDatabasePath(),
+                resourcesDirectory: resourcesDirectory,
+                maxReaders: 2
+            )
+        self.markdownCache = BoundedLRUCache(capacity: cacheCapacity)
+        self.renderPermits = AsyncPermitPool(limit: maxConcurrentRenders)
+        self.toolCache = nil  // Remote client has its own TTL cache and local extensions auto-sync.
         protocolServer.install(makeProtocolServer())
     }
 
@@ -72,7 +96,11 @@ public final class MCPServerDispatcher: Sendable {
     /// Closes pooled SQLite readers and clears caches cleanly on shutdown.
     public func close() async {
         await markdownCache.removeAll()
-        await reader.close()
+        if let federated {
+            await federated.close()
+        } else {
+            await reader.close()
+        }
     }
 
     /// Evaluates one raw JSON-RPC 2.0 payload byte array and returns encoded response bytes

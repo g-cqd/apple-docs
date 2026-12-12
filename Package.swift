@@ -1,6 +1,14 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
+func strictTarget(_ name: String, _ dependencies: [Target.Dependency] = []) -> Target {
+    .target(name: name, dependencies: dependencies, path: "Sources/\(name)", swiftSettings: strictSettings)
+}
+
+func strictTest(_ name: String, _ dependencies: [Target.Dependency]) -> Target {
+    .testTarget(name: name, dependencies: dependencies, path: "Tests/\(name)", swiftSettings: strictSettings)
+}
+
 let strictSettings: [SwiftSetting] = [
     .swiftLanguageMode(.v6),
     .enableUpcomingFeature("StrictMemorySafety"),
@@ -15,7 +23,7 @@ let strictSettings: [SwiftSetting] = [
 let libProducts = [
     "AppleDocsCore", "AppleDocsKernels", "AppleDocsStorage", "AppleDocsSearch",
     "AppleDocsContent", "AppleDocsOutput", "AppleDocsSources", "AppleDocsPipeline",
-    "AppleDocsSetup", "AppleDocsCommands", "AppleDocsMCP", "AppleDocsWeb"
+    "AppleDocsSetup", "AppleDocsExtensions", "AppleDocsCommands", "AppleDocsMCP", "AppleDocsWeb"
 ]
 .map { Product.library(name: $0, targets: [$0]) }
 
@@ -38,6 +46,8 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.2"),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.1"),
         .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.5"),
+        .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "127b98354e61282f237c5476ec2e97f070bd66e9"),
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.1"),
         .package(url: "https://github.com/g-cqd/Obfuscation.git", from: "0.1.1"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMinor(from: "1.8.2")),
@@ -54,12 +64,7 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.unsafeFlags(["-O3"])]
         ),
-        .target(
-            name: "AppleDocsKernels",
-            dependencies: ["CAppleDocsKernels"],
-            path: "Sources/AppleDocsKernels",
-            swiftSettings: strictSettings
-        ),
+        strictTarget("AppleDocsKernels", ["CAppleDocsKernels"]),
         .executableTarget(
             name: "AppleDocsKernelsProbe",
             dependencies: ["AppleDocsKernels"],
@@ -86,27 +91,23 @@ let package = Package(
             path: "Sources/AppleDocsContent",
             swiftSettings: strictSettings
         ),
-        .target(
-            name: "AppleDocsSearch",
-            dependencies: [
+        strictTarget(
+            "AppleDocsSearch",
+            [
                 "AppleDocsCore", "AppleDocsKernels", "AppleDocsStorage",
                 .product(name: "AemiSearch", package: "AemiSearch"),
                 .product(name: "AemiVector", package: "AemiSearch"),
                 .product(name: "AemiProtobuf", package: "AemiProtobuf"),
                 .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
-            ],
-            path: "Sources/AppleDocsSearch",
-            swiftSettings: strictSettings
+            ]
         ),
-        .target(
-            name: "AppleDocsOutput",
-            dependencies: [
+        strictTarget(
+            "AppleDocsOutput",
+            [
                 "AppleDocsCore", .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
-            ],
-            path: "Sources/AppleDocsOutput",
-            swiftSettings: strictSettings
+            ]
         ),
         .target(
             name: "AppleDocsSources",
@@ -133,47 +134,53 @@ let package = Package(
             path: "Sources/AppleDocsPipeline",
             swiftSettings: strictSettings
         ),
-        .target(
-            name: "AppleDocsSetup",
-            dependencies: [
+        strictTarget(
+            "AppleDocsSetup",
+            [
                 "AppleDocsCore", "AppleDocsStorage",
                 .product(name: "AemiDigest", package: "Aemi"),
                 .product(name: "Subprocess", package: "swift-subprocess"),
                 .product(name: "SystemPackage", package: "swift-system")
-            ],
-            path: "Sources/AppleDocsSetup",
-            swiftSettings: strictSettings
+            ]
         ),
-        .target(
-            name: "AppleDocsSetupDarwin",
-            dependencies: [
+        strictTarget(
+            "AppleDocsSetupDarwin",
+            [
                 "AppleDocsSetup", "AppleDocsStorage",
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "HTTPDeflate", package: "AemiHTTP"),
                 .product(name: "Abysm", package: "Abysm", condition: .when(platforms: [.macOS])),
                 .product(name: "Obfuscation", package: "Obfuscation", condition: .when(platforms: [.macOS]))
-            ],
-            path: "Sources/AppleDocsSetupDarwin",
-            swiftSettings: strictSettings
+            ]
         ),
-        .target(
-            name: "AppleDocsCommands",
-            dependencies: [
-                "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput",
+        strictTarget(
+            "AppleDocsExtensions",
+            [
+                "AppleDocsContent", "AppleDocsCore", "AppleDocsStorage",
+                .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "ProjectModel", package: "AnalyzerKit"),
+                .product(name: "SourceCorpus", package: "AnalyzerKit"),
+                .product(name: "SymbolFacts", package: "AnalyzerKit"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax")
+            ]
+        ),
+        strictTarget(
+            "AppleDocsCommands",
+            [
+                "AppleDocsContent", "AppleDocsCore", "AppleDocsExtensions", "AppleDocsOutput",
                 "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsStorage",
-                .product(name: "AemiHTTP", package: "AemiHTTP"),
-                .product(name: "HTTPQUIC", package: "AemiHTTP"),
-                .product(name: "HTTPTLS", package: "AemiHTTP"),
-                .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "HTTPClient", package: "AemiHTTP"),
+                .product(name: "HTTPCore", package: "AemiHTTP"), .product(name: "HTTPQUIC", package: "AemiHTTP"),
+                .product(name: "HTTPTLS", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
-            ],
-            path: "Sources/AppleDocsCommands",
-            swiftSettings: strictSettings
+            ]
         ),
         .target(
             name: "AppleDocsMCP",
             dependencies: [
-                "AppleDocsCommands", "AppleDocsCore", "AppleDocsOutput", "AppleDocsSearch", "AppleDocsStorage",
+                "AppleDocsCommands", "AppleDocsCore", "AppleDocsOutput", "AppleDocsSearch", "AppleDocsSetup",
+                "AppleDocsStorage",
                 .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "AemiJSONRPC", package: "AemiJSON"),
                 .product(name: "AemiHTTP", package: "AemiHTTP"),
                 .product(name: "AemiMCP", package: "AemiMCP"), .product(name: "AemiMCPHTTP", package: "AemiMCP"),
@@ -202,10 +209,13 @@ let package = Package(
         .executableTarget(
             name: "apple-docs",
             dependencies: [
-                "AppleDocsCommands", "AppleDocsCore", "AppleDocsMCP", "AppleDocsOutput", "AppleDocsPipeline",
+                "AppleDocsCommands", "AppleDocsCore", "AppleDocsExtensions", "AppleDocsMCP", "AppleDocsOutput",
+                "AppleDocsPipeline",
                 "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsSources",
                 "AppleDocsStorage", "AppleDocsWeb",
-                .product(name: "ArgumentParser", package: "swift-argument-parser")
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+                .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "OrderedCollections", package: "swift-collections")
             ],
             path: "Sources/apple-docs",
             swiftSettings: strictSettings
@@ -216,57 +226,37 @@ let package = Package(
             path: "Tests/AppleDocsTestSupport",
             swiftSettings: strictSettings
         ),
-        .testTarget(
-            name: "AppleDocsQualityTests",
-            dependencies: ["AppleDocsTestSupport"],
-            path: "Tests/AppleDocsQualityTests",
-            swiftSettings: strictSettings
-        ),
-        .testTarget(
-            name: "AppleDocsCoreTests",
-            dependencies: [
+        strictTest("AppleDocsQualityTests", ["AppleDocsTestSupport"]),
+        strictTest(
+            "AppleDocsCoreTests",
+            [
                 "AppleDocsCore", "AppleDocsOutput", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsStorage"
-            ],
-            path: "Tests/AppleDocsCoreTests",
-            swiftSettings: strictSettings
+            ]
         ),
-        .testTarget(
-            name: "AppleDocsStorageTests",
-            dependencies: ["AppleDocsCore", "AppleDocsStorage"],
-            path: "Tests/AppleDocsStorageTests",
-            swiftSettings: strictSettings
-        ),
-        .testTarget(
-            name: "AppleDocsSearchTests",
-            dependencies: [
+        strictTest("AppleDocsStorageTests", ["AppleDocsCore", "AppleDocsStorage"]),
+        strictTest(
+            "AppleDocsSearchTests",
+            [
                 "AppleDocsCore", "AppleDocsSearch", "AppleDocsStorage",
                 .product(name: "AemiProtobuf", package: "AemiProtobuf"),
-                .product(name: "AemiSearch", package: "AemiSearch"),
-                .product(name: "AemiVector", package: "AemiSearch")
-            ],
-            path: "Tests/AppleDocsSearchTests",
-            swiftSettings: strictSettings
+                .product(name: "AemiSearch", package: "AemiSearch"), .product(name: "AemiVector", package: "AemiSearch")
+            ]
         ),
-        .testTarget(
-            name: "AppleDocsMCPTests",
-            dependencies: [
+        strictTest(
+            "AppleDocsMCPTests",
+            [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsMCP", "AppleDocsOutput", "AppleDocsSearch",
-                "AppleDocsStorage",
-                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON"),
-                .product(name: "AemiJSONRPC", package: "AemiJSON"),
+                "AppleDocsStorage", .product(name: "AemiHTTP", package: "AemiHTTP"),
+                .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "AemiJSONRPC", package: "AemiJSON"),
                 .product(name: "OrderedCollections", package: "swift-collections")
-            ],
-            path: "Tests/AppleDocsMCPTests",
-            swiftSettings: strictSettings
+            ]
         ),
-        .testTarget(
-            name: "AppleDocsSetupTests",
-            dependencies: [
+        strictTest(
+            "AppleDocsSetupTests",
+            [
                 "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput", "AppleDocsPipeline",
                 "AppleDocsSearch", "AppleDocsSetup", "AppleDocsSetupDarwin", "AppleDocsSources", "AppleDocsStorage"
-            ],
-            path: "Tests/AppleDocsSetupTests",
-            swiftSettings: strictSettings
+            ]
         ),
         .testTarget(
             name: "AppleDocsContentTests",
@@ -285,15 +275,20 @@ let package = Package(
             path: "Tests/AppleDocsKernelsTests",
             swiftSettings: strictSettings
         ),
-        .testTarget(
-            name: "AppleDocsWebTests",
-            dependencies: [
+        strictTest(
+            "AppleDocsWebTests",
+            [
                 "AppleDocsCommands", "AppleDocsCore", "AppleDocsStorage", "AppleDocsWeb",
-                .product(name: "AemiHTTP", package: "AemiHTTP"),
-                .product(name: "AemiJSONCore", package: "AemiJSON")
-            ],
-            path: "Tests/AppleDocsWebTests",
-            swiftSettings: strictSettings
+                .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON")
+            ]
+        ),
+        strictTest(
+            "AppleDocsExtensionsTests",
+            [
+                "AppleDocsCommands", "AppleDocsCore", "AppleDocsExtensions", "AppleDocsMCP", "AppleDocsStorage",
+                .product(name: "AemiJSONCore", package: "AemiJSON"),
+                .product(name: "OrderedCollections", package: "swift-collections")
+            ]
         )
     ]
 )

@@ -49,3 +49,15 @@ A read-only hosted Streamable HTTP endpoint runs at **`https://apple-docs-mcp.ev
 - **Public projection allowlist (`AppleDocsOutput`)**: no internal filesystem paths or private database metadata are exposed in tool responses.
 - **Bounded concurrency**: heavy rendering (`render_sf_symbol`, `render_font_text`) is gated by `AsyncPermitPool`; hot Markdown/tool responses use `BoundedLRUCache` / `MCPToolCache` invalidated automatically via `CorpusStamp`.
 - **HTTP hardening**: `POST /mcp` only, JSON-RPC batch requests rejected, 1 MiB body limit, strict `Host` validation, and default-deny `Origin` checking (loopback + explicit `--allow-origin`).
+
+## Federated MCP Mirroring (Remote + Local Extensions)
+
+`apple-docs mcp stdio` can run as a local federated MCP server that mirrors a remote `apple-docs` instance (all 9 tools + `resources/read`), falls back automatically to a local whole database if present when offline, and merges global + project-local extensions in parallel:
+
+```sh
+# Mirror https://apple-docs.everest.mt while merging the current Swift project's extension
+apple-docs mcp stdio --remote https://apple-docs.everest.mt --project .
+
+# Print a client config snippet pre-wired with remote + project federation
+apple-docs mcp install --client claude --remote https://apple-docs.everest.mt --project .
+```

@@ -1,39 +1,47 @@
+import AemiJSONCore
 import AppleDocsCommands
-import AppleDocsOutput
-import AppleDocsStorage
 import ArgumentParser
+import Foundation
+import OrderedCollections
 
-/// `apple-docs symbols [query]` subcommand searching indexed SF Symbols.
-struct SymbolsSubcommand: ParsableCommand {
+/// `apple-docs symbols [query]` — search SF Symbols from remote or local corpus.
+struct SymbolsSubcommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "symbols",
-        abstract: "Search indexed SF Symbols by name, keyword, category, or alias."
+        abstract: "Search SF Symbols by name, category, alias, or keyword (supports remote instances)."
     )
 
-    // @dl:accept -- ArgumentParser @Argument/@Option declarations share the ParsableCommand shape
-    @Argument(help: "Optional search query (empty lists symbols in catalog order).")
+    @Argument(help: "Symbol name or keyword (empty lists all).")
     var query = ""
 
-    @Option(name: .shortAndLong, help: "Symbol scope: public or private.")
-    var scope = "public"
+    @Option(name: .long, help: "Symbol scope: public or private (default: public).")
+    var symbolScope = "public"
 
-    @Option(name: .shortAndLong, help: "Maximum symbols to return.")
+    @Option(name: .shortAndLong, help: "Maximum results (default 50).")
     var limit = 50
 
     @OptionGroup var common: QueryCLIOptions
 
-    func run() throws {
-        try common.runQuery { store in
-            try AssetQueryService.searchSFSymbols(
-                query: query,
-                scope: scope,
-                limit: limit,
-                on: store.connection
-            )
-        } formatText: { symbols in
-            PublicTextFormatter.renderTable(
-                symbols.map { [$0.name, $0.scope, $0.categories.joined(separator: ",")] }
-            )
+    func run() async throws {
+        let service = try common.makeFederatedService()
+        defer { Task { await service.close() } }
+
+        let args: OrderedDictionary<String, JSONValue> = [
+            "query": .string(query),
+            "scope": .string(symbolScope),
+            "limit": .int(Int64(limit))
+        ]
+        let payload = try await service.callOfficialAssetTool(name: "search_sf_symbols", arguments: args)
+        if common.json {
+            try QueryCLIOptions.printJSON(payload)
+            return
+        }
+        if case .object(let dict) = payload, case .array(let symbols)? = dict["symbols"] {
+            for item in symbols {
+                if case .object(let obj) = item, case .string(let name)? = obj["name"] {
+                    print(name)
+                }
+            }
         }
     }
 }

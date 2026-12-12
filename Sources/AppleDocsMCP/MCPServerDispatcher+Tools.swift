@@ -51,11 +51,16 @@ extension MCPServerDispatcher {
             case let error as MCPPaginationError: error.message
             case let error as JSONRPCError: error.message
             case let error as SetupError: error.description
+            case let error as FederatedCorpusError: error.description
+            case let error as RemoteClientError: error.description
             default: "Tool execution failed."
         }
     }
 
     private func invokeTool(name: String, arguments: JSON) async throws -> JSONValue {
+        if let federated {
+            return try await invokeFederatedTool(federated: federated, name: name, arguments: arguments)
+        }
         switch name {
             case "search_docs": return try await invokeSearchDocs(arguments)
             case "read_doc": return try await invokeReadDoc(arguments)
@@ -92,7 +97,7 @@ extension MCPServerDispatcher {
         }
     }
 
-    private static func parsed(_ text: String) throws -> JSONValue {
+    static func parsed(_ text: String) throws -> JSONValue {
         JSONValue(try AemiJSON.parse(Array(text.utf8)).root)
     }
 

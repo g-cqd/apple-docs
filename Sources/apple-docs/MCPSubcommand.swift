@@ -16,13 +16,37 @@ struct MCPSubcommand: AsyncParsableCommand {
 private struct MCPStdioSubcommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "stdio",
-        abstract: "Run the MCP JSON-RPC 2.0 server over stdio."
+        abstract:
+            "Run the MCP JSON-RPC 2.0 server over stdio (supports remote mirroring + local DB fallback + extensions)."
     )
 
-    @Option(name: .long, help: "Override corpus database path.") var db: String?
+    @Option(name: .long, help: "Override local corpus database path.") var db: String?
+    @Option(name: .long, help: "Remote apple-docs instance URL to mirror.") var remote: String?
+    @Flag(name: .long, help: "Disable remote queries and use local DB + extensions only.") var offline = false
+    @Option(name: .long, help: "Swift project directory for auto-discovered .apple-docs/project.db.") var project:
+        String?
+    @Option(name: .long, help: "Additional extension SQLite database path (repeatable).") var ext: [String] = []
+    @Option(name: .long, help: "Relative RRF boost for local extension hits.") var localBoost: Double?
+    @Flag(name: .long, help: "Disable automatic incremental sync of stale project extensions.") var noAutoSync = false
 
     func run() async throws {
-        let dispatcher = MCPServerDispatcher(databasePath: db ?? CorpusPaths.defaultDatabasePath())
+        let config = FederatedCorpusConfiguration.resolve(
+            databasePath: db,
+            remoteURL: remote,
+            offline: offline,
+            localBoost: localBoost,
+            projectDirectory: project,
+            explicitExtensions: ext,
+            autoSyncProject: !noAutoSync
+        )
+        let service = try FederatedCorpusService(configuration: config)
+        let dispatcher: MCPServerDispatcher
+        if service.remoteClient != nil || !service.extensions.isEmpty {
+            dispatcher = MCPServerDispatcher(federated: service)
+        } else {
+            await service.close()
+            dispatcher = MCPServerDispatcher(databasePath: db ?? CorpusPaths.defaultDatabasePath())
+        }
         do {
             try await MCPStdioTransport.run(dispatcher: dispatcher)
             await dispatcher.close()
@@ -77,6 +101,12 @@ private struct MCPInstallSubcommand: ParsableCommand {
     @Option(name: .long, help: "Optional database path passed via --db.")
     var db: String?
 
+    @Option(name: .long, help: "Optional remote apple-docs instance URL passed via --remote.")
+    var remote: String?
+
+    @Option(name: .long, help: "Optional project directory passed via --project.")
+    var project: String?
+
     @Option(name: .long, help: "Remote Streamable HTTP MCP URL (used when --client http).")
     var url = "http://127.0.0.1:3133/mcp"
 
@@ -87,6 +117,8 @@ private struct MCPInstallSubcommand: ParsableCommand {
         let exe = binary ?? ProcessInfo.processInfo.arguments.first ?? "apple-docs"
         var args = ["mcp", "stdio"]
         if let db { args += ["--db", db] }
+        if let remote { args += ["--remote", remote] }
+        if let project { args += ["--project", project] }
 
         let target = client.lowercased()
         let snippet: String

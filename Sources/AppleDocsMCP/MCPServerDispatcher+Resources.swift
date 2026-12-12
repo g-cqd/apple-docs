@@ -41,6 +41,9 @@ extension MCPServerDispatcher {
 
     /// The concrete `apple-docs://framework/<slug>` resources available in the active corpus.
     func resources() async throws(JSONRPCError) -> [MCPResource] {
+        if let federated {
+            return try await federatedResources(federated: federated)
+        }
         do {
             let roots = try await reader.withStore { try CorpusQueryService.listFrameworks(on: $0) }
             return roots.map { root in
@@ -57,6 +60,13 @@ extension MCPServerDispatcher {
 
     /// Reads an `apple-docs://` resource URI (`doc/`, `framework/`, or `sf-symbol/`).
     func readResource(_ uri: String) async throws(JSONRPCError) -> [MCPResourceContents] {
+        if let federated {
+            return try await federatedReadResource(federated: federated, uri: uri)
+        }
+        return try await readLocalResource(uri)
+    }
+
+    func readLocalResource(_ uri: String) async throws(JSONRPCError) -> [MCPResourceContents] {
         do {
             if uri.hasPrefix("apple-docs://doc/") {
                 return try await readDocResource(uri: uri, rawKey: String(uri.dropFirst("apple-docs://doc/".count)))

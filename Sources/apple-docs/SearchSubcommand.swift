@@ -1,76 +1,72 @@
-// @dl:accept -- ArgumentParser @Option declarations share the ParsableCommand shape across subcommands
+import AemiJSONCore
 import AppleDocsCommands
-import AppleDocsCore
-import AppleDocsOutput
-import AppleDocsSearch
-import AppleDocsStorage
 import ArgumentParser
 import Foundation
+import OrderedCollections
 
-/// `apple-docs search <query>` subcommand with framework, kind, language, deprecation, and OS filters.
-// @dl:accept -- ArgumentParser @Option property declarations share the ParsableCommand shape
-struct SearchSubcommand: ParsableCommand {
+/// `apple-docs search <query>` — federated hybrid search across official docs (remote or local DB) + extensions.
+struct SearchSubcommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "search",
-        abstract: "Search indexed documentation across frameworks, HIG, WWDC, and Swift docs."
+        abstract: "Search official Apple docs (remote or local) merged in parallel with local extensions."
     )
 
-    @Argument(help: "Search query text, symbol name, path, or USR.")
-    var query: String
-
-    @Option(name: .shortAndLong, help: "Filter by framework or collection slug.")
-    var framework: String?
-
-    @Option(name: .shortAndLong, help: "Filter by symbol kind or role heading.")
-    var kind: String?
-
-    @Option(name: .long, help: "Filter by language (swift or objc).")
-    var language: String?
-
-    @Option(name: .long, help: "Maximum iOS version availability (e.g. 17.0).")
-    var ios: String?
-
-    @Option(name: .long, help: "Maximum macOS version availability (e.g. 15.0).")
-    var macos: String?
-
-    @Flag(name: .long, help: "Exclude deprecated symbols.")
-    var excludeDeprecated = false
-
-    @Option(name: .shortAndLong, help: "Maximum results to return.")
-    var limit = 25
-
+    @Argument(help: "Search query text.") var query: String
+    @Option(name: .shortAndLong, help: "Filter to a framework slug (e.g. swiftui).") var framework: String?
+    @Option(name: .shortAndLong, help: "Filter to a source type (e.g. apple-docc, hig, wwdc).") var source: String?
+    @Option(name: .shortAndLong, help: "Filter to a document kind.") var kind: String?
+    @Option(name: .long, help: "Filter by language (swift or objc).") var language: String?
+    @Option(name: .long, help: "Filter by platform (ios, macos, watchos, tvos, visionos).") var platform: String?
+    @Option(name: .long, help: "Filter by WWDC year.") var year: Int?
+    @Option(name: .long, help: "Filter by WWDC track.") var track: String?
+    @Option(name: .long, help: "Deprecated filter: include, exclude, or only.") var deprecated: String?
+    @Option(name: .shortAndLong, help: "Maximum number of results (default 25).") var limit = 25
     @OptionGroup var common: QueryCLIOptions
 
-    func run() throws {
-        let request = CorpusSearchRequest(
-            query: query,
-            framework: framework,
-            kind: kind,
-            language: language,
-            deprecated: excludeDeprecated ? .exclude : .include,
-            minVersions: PlatformAvailability(ios: ios, macos: macos),
-            limit: limit
-        )
-        try common.runQuery(
-            { store in
-                let dbPath = common.db ?? CorpusPaths.defaultDatabasePath()
-                let semantic = Self.loadSemanticIfAvailable(on: store.connection, databasePath: dbPath)
-                return try CorpusQueryService.search(request, semantic: semantic, on: store.connection)
-            },
-            formatText: PublicTextFormatter.formatSearchResults
-        )
+    func run() async throws {
+        let service = try common.makeFederatedService()
+        defer { Task { await service.close() } }
+        let payload = try await service.searchDocs(arguments: buildArguments(), scope: common.resolvedScope)
+        if common.json {
+            try QueryCLIOptions.printJSON(payload)
+            return
+        }
+        QueryCLIOptions.emitWarnings(from: payload)
+        printFormattedResults(payload, showOrigin: !service.extensions.isEmpty)
     }
 
-    private static func loadSemanticIfAvailable(
-        on connection: SQLiteConnection,
-        databasePath: String
-    ) -> CorpusSearch.Semantic? {
-        let modelDir = CorpusPaths.defaultModelDirectory()
-        let sidecarPath = databasePath + ".atq"
-        let sidecar = FileManager.default.fileExists(atPath: sidecarPath) ? sidecarPath : nil
-        guard let embedder = try? Model2VecEmbedder(modelDirectory: modelDir),
-            let store = (try? ChunkVectorStore.load(from: connection, turboQuantSidecarPath: sidecar)) ?? nil
-        else { return nil }
-        return CorpusSearch.Semantic(embed: { embedder.embed($0) }, store: store)
+    private func buildArguments() -> OrderedDictionary<String, JSONValue> {
+        var args: OrderedDictionary<String, JSONValue> = ["query": .string(query), "limit": .int(Int64(limit))]
+        let optionalStrings: [(String, String?)] = [
+            ("framework", framework), ("source", source), ("kind", kind),
+            ("language", language), ("platform", platform), ("track", track), ("deprecated", deprecated)
+        ]
+        for (key, value) in optionalStrings {
+            if let value { args[key] = .string(value) }
+        }
+        if let year { args["year"] = .int(Int64(year)) }
+        return args
+    }
+
+    private func printFormattedResults(_ payload: JSONValue, showOrigin: Bool) {
+        guard case .object(let dict) = payload, case .array(let results)? = dict["results"], !results.isEmpty else {
+            print("No results for \"\(query)\".")
+            return
+        }
+        for (idx, item) in results.enumerated() {
+            guard case .object(let obj) = item else { continue }
+            let title = str(obj["title"]) ?? "(untitled)"
+            let path = str(obj["path"]) ?? ""
+            let badge = showOrigin ? "[\(str(obj["origin"]) ?? "official")] " : ""
+            print("\(idx + 1). \(badge)\(title) — \(path)")
+            if let abstract = str(obj["abstract"]), !abstract.isEmpty {
+                print("   \(abstract)")
+            }
+        }
+    }
+
+    private func str(_ v: JSONValue?) -> String? {
+        guard case .string(let s)? = v else { return nil }
+        return s
     }
 }

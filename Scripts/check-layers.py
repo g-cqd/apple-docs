@@ -41,8 +41,14 @@ ALLOWED = {
         "AppleDocsSetup",
         "AppleDocsStorage",
     },
+    "AppleDocsExtensions": {
+        "AppleDocsContent",
+        "AppleDocsCore",
+        "AppleDocsStorage",
+    },
     "AppleDocsCommands": {
         "AppleDocsContent",
+        "AppleDocsExtensions",
         "AppleDocsCore",
         "AppleDocsOutput",
         "AppleDocsPipeline",
@@ -56,6 +62,7 @@ ALLOWED = {
         "AppleDocsCore",
         "AppleDocsOutput",
         "AppleDocsSearch",
+        "AppleDocsSetup",
         "AppleDocsStorage",
     },
     "AppleDocsWeb": {

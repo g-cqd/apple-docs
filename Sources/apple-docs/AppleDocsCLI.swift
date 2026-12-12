@@ -19,6 +19,8 @@ struct AppleDocsCLI: AsyncParsableCommand {
             FontsSubcommand.self,
             ImportV31Subcommand.self,
             SnapshotSubcommand.self,
+            ConfigSubcommand.self,
+            ExtSubcommand.self,
             SetupSubcommand.self,
             SyncSubcommand.self,
             ConsolidateSubcommand.self,
