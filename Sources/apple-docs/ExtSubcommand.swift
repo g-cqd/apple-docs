@@ -49,13 +49,14 @@ private struct ExtSyncSubcommand: ParsableCommand {
     var json = false
 
     func run() throws {
+        let userCfg = AppleDocsUserConfig.load()
         let parsedID = try id.map(ExtensionID.init)
         let report = try ExtensionManager.syncProject(
             at: path,
             explicitOutputDatabase: output,
             explicitID: parsedID,
-            includeDependencies: includeDeps ? true : nil,
-            includeInternal: includeInternal ? true : nil,
+            includeDependencies: includeDeps ? true : (userCfg.includeDependencies ? true : nil),
+            includeInternal: includeInternal ? true : (userCfg.includeInternal ? true : nil),
             doccArchivePath: doccArchive,
             writeConfig: false
         )

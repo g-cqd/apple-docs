@@ -37,7 +37,7 @@ private struct MCPStdioSubcommand: AsyncParsableCommand {
             localBoost: localBoost,
             projectDirectory: project,
             explicitExtensions: ext,
-            autoSyncProject: !noAutoSync
+            autoSyncProject: noAutoSync ? false : nil
         )
         let service = try FederatedCorpusService(configuration: config)
         let dispatcher: MCPServerDispatcher

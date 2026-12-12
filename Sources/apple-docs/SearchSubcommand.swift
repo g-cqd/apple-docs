@@ -20,7 +20,8 @@ struct SearchSubcommand: AsyncParsableCommand {
     @Option(name: .long, help: "Filter by WWDC year.") var year: Int?
     @Option(name: .long, help: "Filter by WWDC track.") var track: String?
     @Option(name: .long, help: "Deprecated filter: include, exclude, or only.") var deprecated: String?
-    @Option(name: .shortAndLong, help: "Maximum number of results (default 25).") var limit = 25
+    @Option(name: .shortAndLong, help: "Maximum number of results (defaults to config default-limit, 25).") var limit:
+        Int?
     @OptionGroup var common: QueryCLIOptions
 
     func run() async throws {
@@ -36,7 +37,8 @@ struct SearchSubcommand: AsyncParsableCommand {
     }
 
     private func buildArguments() -> OrderedDictionary<String, JSONValue> {
-        var args: OrderedDictionary<String, JSONValue> = ["query": .string(query), "limit": .int(Int64(limit))]
+        let resolvedLimit = limit ?? AppleDocsUserConfig.load().defaultLimit
+        var args: OrderedDictionary<String, JSONValue> = ["query": .string(query), "limit": .int(Int64(resolvedLimit))]
         let optionalStrings: [(String, String?)] = [
             ("framework", framework), ("source", source), ("kind", kind),
             ("language", language), ("platform", platform), ("track", track), ("deprecated", deprecated)

@@ -22,7 +22,8 @@ public final class FederatedCorpusService: Sendable {
             do {
                 self.remoteClient = try RemoteMCPClient(
                     baseURL: remoteURL,
-                    timeoutSeconds: configuration.remoteTimeoutSeconds
+                    timeoutSeconds: configuration.remoteTimeoutSeconds,
+                    cacheTTLSeconds: configuration.cacheTTLSeconds
                 )
             } catch {
                 throw .remoteError(error)

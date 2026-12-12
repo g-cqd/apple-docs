@@ -165,6 +165,9 @@ extension FederatedCorpusService {
         name: String,
         arguments: OrderedDictionary<String, JSONValue>
     ) async throws(FederatedCorpusError) -> (payload: JSONValue, fallbackWarning: String?) {
+        if configuration.preferLocalDatabase, let localOfficialReader {
+            return (try await executeLocalOfficial(reader: localOfficialReader, name: name, arguments: arguments), nil)
+        }
         if let remoteClient {
             do {
                 return (try await remoteClient.callTool(name: name, arguments: arguments), nil)

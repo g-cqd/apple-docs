@@ -7,7 +7,8 @@ public enum ConfigError: Error, Sendable, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
             case .unknownKey(let key):
-                return "Unknown config key '\(key)'. Supported keys: remote, offline, remote-timeout, local-boost."
+                return
+                    "Unknown config key '\(key)'. Supported keys: \(AppleDocsUserConfig.supportedKeys.joined(separator: ", "))."
             case .invalidValue(let key, let value, let reason):
                 return "Invalid value '\(value)' for '\(key)': \(reason)."
             case .ioFailed(let detail):

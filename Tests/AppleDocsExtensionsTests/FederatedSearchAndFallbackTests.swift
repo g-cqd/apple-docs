@@ -61,10 +61,17 @@ struct FederatedSearchAndFallbackTests {
         #expect(cfg.remote == "https://apple-docs.everest.mt")
         try cfg.setValue("1.3", forKey: "local-boost")
         try cfg.setValue("4.5", forKey: "remote-timeout")
-        try cfg.save(dataDirectory: dir)
+        try cfg.setValue("120", forKey: "cache-ttl")
+        try cfg.setValue("true", forKey: "prefer-local-db")
+        try cfg.setValue("15", forKey: "default-limit")
+        try cfg.setValue("local", forKey: "default-scope")
+        try cfg.setValue("false", forKey: "auto-sync-project")
+        try cfg.save(configDirectory: dir)
 
-        let loaded = AppleDocsUserConfig.load(dataDirectory: dir)
+        let loaded = AppleDocsUserConfig.load(configDirectory: dir, dataDirectory: dir + "-legacy")
         #expect(loaded == cfg)
+        let xdgPath = AppleDocsUserConfig.configPath(environment: ["XDG_CONFIG_HOME": "/tmp/xdg-test"])
+        #expect(xdgPath == "/tmp/xdg-test/apple-docs/config.json")
 
         #expect(throws: ConfigError.self) {
             try cfg.setValue("ftp://bad", forKey: "remote")

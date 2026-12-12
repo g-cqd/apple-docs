@@ -41,7 +41,7 @@ struct QueryCLIOptions: ParsableArguments {
     var json = false
 
     var resolvedScope: FederatedScope {
-        FederatedScope.parse(scope)
+        FederatedScope.parse(scope ?? AppleDocsUserConfig.load().defaultScope)
     }
 
     func makeFederatedService() throws -> FederatedCorpusService {
@@ -52,7 +52,7 @@ struct QueryCLIOptions: ParsableArguments {
             localBoost: localBoost,
             projectDirectory: project,
             explicitExtensions: ext,
-            autoSyncProject: !noAutoSync
+            autoSyncProject: noAutoSync ? false : nil
         )
         return try FederatedCorpusService(configuration: config)
     }

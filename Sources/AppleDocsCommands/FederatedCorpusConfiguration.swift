@@ -7,7 +7,11 @@ public struct FederatedCorpusConfiguration: Sendable {
     public var databasePath: String?
     public var remoteURL: String?
     public var offline: Bool
+    public var preferLocalDatabase: Bool
     public var remoteTimeoutSeconds: Double
+    public var cacheTTLSeconds: Double
+    public var defaultScope: String
+    public var defaultLimit: Int
     public var localBoost: Double
     public var dataDirectory: String
     public var projectDirectory: String?
@@ -20,7 +24,11 @@ public struct FederatedCorpusConfiguration: Sendable {
         databasePath: String? = nil,
         remoteURL: String? = nil,
         offline: Bool = false,
+        preferLocalDatabase: Bool = false,
         remoteTimeoutSeconds: Double = 3.0,
+        cacheTTLSeconds: Double = 60.0,
+        defaultScope: String = "all",
+        defaultLimit: Int = 25,
         localBoost: Double = 1.15,
         dataDirectory: String = CorpusPaths.defaultDataDirectory(),
         projectDirectory: String? = nil,
@@ -32,7 +40,11 @@ public struct FederatedCorpusConfiguration: Sendable {
         self.databasePath = databasePath
         self.remoteURL = remoteURL
         self.offline = offline
+        self.preferLocalDatabase = preferLocalDatabase
         self.remoteTimeoutSeconds = remoteTimeoutSeconds
+        self.cacheTTLSeconds = cacheTTLSeconds
+        self.defaultScope = defaultScope
+        self.defaultLimit = defaultLimit
         self.localBoost = localBoost
         self.dataDirectory = dataDirectory
         self.projectDirectory = projectDirectory
@@ -49,12 +61,17 @@ public struct FederatedCorpusConfiguration: Sendable {
         localBoost: Double? = nil,
         projectDirectory: String? = nil,
         explicitExtensions: [String] = [],
-        autoSyncProject: Bool = false,
+        autoSyncProject: Bool? = nil,
+        configDirectory: String? = nil,
         dataDirectory: String = CorpusPaths.defaultDataDirectory(),
         environment: [String: String]? = nil
     ) -> Self {
         let env = environment ?? ProcessInfo.processInfo.environment
-        let userConfig = AppleDocsUserConfig.load(dataDirectory: dataDirectory)
+        let userConfig = AppleDocsUserConfig.load(
+            configDirectory: configDirectory,
+            dataDirectory: dataDirectory,
+            environment: env
+        )
         let projectRoot = projectDirectory ?? FileManager.default.currentDirectoryPath
         let projectConfig = ExtensionManager.discoverProjectExtension(from: projectRoot)?.config
 
@@ -76,12 +93,16 @@ public struct FederatedCorpusConfiguration: Sendable {
             databasePath: resolvedDB,
             remoteURL: resolvedRemote,
             offline: resolvedOffline,
+            preferLocalDatabase: userConfig.preferLocalDatabase && (remoteURL == nil),
             remoteTimeoutSeconds: userConfig.remoteTimeoutSeconds,
+            cacheTTLSeconds: userConfig.cacheTTLSeconds,
+            defaultScope: userConfig.defaultScope,
+            defaultLimit: userConfig.defaultLimit,
             localBoost: localBoost ?? userConfig.localBoost,
             dataDirectory: dataDirectory,
             projectDirectory: projectDirectory,
             explicitExtensions: explicitExtensions,
-            autoSyncProject: autoSyncProject
+            autoSyncProject: autoSyncProject ?? userConfig.autoSyncProject
         )
     }
 
