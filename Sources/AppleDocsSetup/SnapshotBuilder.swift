@@ -92,6 +92,14 @@ public enum SnapshotBuilder: Sendable {
             "{\"schema\":\(CorpusSchemaV1.userVersion),\"version\":\"\(AppleDocsVersion.current)\",\"documents\":\(docCount)}\n"
         do {
             try Data(manifest.utf8).write(to: stageURL.appendingPathComponent("manifest.json"), options: .atomic)
+            let sidecarPath = databasePath + ".atq"
+            if FileManager.default.fileExists(atPath: sidecarPath) {
+                try FileManager.default.copyItem(
+                    at: URL(fileURLWithPath: sidecarPath),
+                    to: stageURL.appendingPathComponent("apple-docs-v1.db.atq")
+                )
+                entries.append("apple-docs-v1.db.atq")
+            }
             if let resourcesPath = resourcesDirectory, FileManager.default.fileExists(atPath: resourcesPath) {
                 try FileManager.default.copyItem(
                     at: URL(fileURLWithPath: resourcesPath, isDirectory: true),

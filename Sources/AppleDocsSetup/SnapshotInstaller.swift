@@ -16,7 +16,9 @@ public enum SnapshotInstaller: Sendable {
     /// Allowed top-level entries inside an official `apple-docs` corpus snapshot archive.
     public static let allowedTopLevelEntries: Set<String> = [
         "apple-docs.db",
+        "apple-docs.db.atq",
         "apple-docs-v1.db",
+        "apple-docs-v1.db.atq",
         "resources",
         "models",
         "manifest.json"

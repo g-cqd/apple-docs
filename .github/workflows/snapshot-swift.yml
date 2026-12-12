@@ -173,6 +173,7 @@ jobs:
           "$BIN" sync --full --db out/work/apple-docs-v1.db --concurrency 160 --rate 0
           "$BIN" consolidate --db out/work/apple-docs-v1.db
           "$BIN" setup optimize-sections --db out/work/apple-docs-v1.db --vacuum
+          "$BIN" sidecar --db out/work/apple-docs-v1.db --bits 4
           BUILD_MACOS="$(tr -d '[:space:]' < out/work/build-macos.txt 2>/dev/null || true)"
           BUILT_AT="$(date -u +%Y-%m-%d)"
           sqlite3 out/work/apple-docs-v1.db <<SQL

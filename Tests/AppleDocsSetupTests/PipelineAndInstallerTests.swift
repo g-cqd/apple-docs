@@ -91,4 +91,38 @@ struct PipelineAndInstallerTests {
         )
         #expect(installed == "{\"version\":1}\n")
     }
+
+    @Test func `SnapshotBuilder and SnapshotInstaller bundle and atomically install .atq sidecar`() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("apple-docs-atq-snap-\(UUID().uuidString)")
+        let srcDir = tempDir.appendingPathComponent("src", isDirectory: true)
+        let dstDir = tempDir.appendingPathComponent("dst", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbPath = srcDir.appendingPathComponent("apple-docs-v1.db").path
+        let store = try CorpusStore(path: dbPath)
+        store.close()
+        let sidecarBytes = Data([0x41, 0x54, 0x51, 0x31, 0xDE, 0xAD, 0xBE, 0xEF])
+        try sidecarBytes.write(to: URL(fileURLWithPath: dbPath + ".atq"))
+
+        let archivePath = tempDir.appendingPathComponent("corpus.tar.gz").path
+        let built = try await SnapshotBuilder.create(
+            databasePath: dbPath,
+            outputArchivePath: archivePath,
+            compression: .gzip
+        )
+        let shaText = try BoundedFileReader.readUTF8(
+            at: URL(fileURLWithPath: built.checksumPath),
+            maxBytes: 4096
+        )
+        try await SnapshotInstaller.installLocalArchive(
+            archivePath: built.archivePath,
+            expectedSHA256Text: shaText,
+            into: dstDir.path
+        )
+
+        let installedSidecar = try Data(contentsOf: dstDir.appendingPathComponent("apple-docs-v1.db.atq"))
+        #expect(installedSidecar == sidecarBytes)
+    }
 }
