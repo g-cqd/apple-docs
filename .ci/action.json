@@ -48,6 +48,90 @@
         "untyped-throws",
         "wall-clock"
       ]
+    },
+    "package": {
+      "layers": {
+        "allowed": {
+          "CSQLite": [],
+          "CAppleDocsKernels": [],
+          "AppleDocsKernels": [
+            "CAppleDocsKernels"
+          ],
+          "AppleDocsCore": [],
+          "AppleDocsStorage": [
+            "AppleDocsCore",
+            "CSQLite"
+          ],
+          "AppleDocsContent": [
+            "AppleDocsCore"
+          ],
+          "AppleDocsSearch": [
+            "AppleDocsCore",
+            "AppleDocsKernels",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsOutput": [
+            "AppleDocsCore"
+          ],
+          "AppleDocsSources": [
+            "AppleDocsCore",
+            "AppleDocsContent"
+          ],
+          "AppleDocsPipeline": [
+            "AppleDocsCore",
+            "AppleDocsContent",
+            "AppleDocsSearch",
+            "AppleDocsSources",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsSetup": [
+            "AppleDocsCore",
+            "AppleDocsPipeline",
+            "AppleDocsSearch",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsSetupDarwin": [
+            "AppleDocsCore",
+            "AppleDocsSetup",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsExtensions": [
+            "AppleDocsContent",
+            "AppleDocsCore",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsCommands": [
+            "AppleDocsContent",
+            "AppleDocsExtensions",
+            "AppleDocsCore",
+            "AppleDocsOutput",
+            "AppleDocsPipeline",
+            "AppleDocsSearch",
+            "AppleDocsSetup",
+            "AppleDocsSetupDarwin",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsMCP": [
+            "AppleDocsCommands",
+            "AppleDocsCore",
+            "AppleDocsOutput",
+            "AppleDocsSearch",
+            "AppleDocsSetup",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsWeb": [
+            "AppleDocsCommands",
+            "AppleDocsContent",
+            "AppleDocsCore",
+            "AppleDocsOutput",
+            "AppleDocsSearch",
+            "AppleDocsStorage"
+          ],
+          "AppleDocsTestSupport": [
+            "AppleDocsCore"
+          ]
+        }
+      }
     }
   },
   "release": {
@@ -67,7 +151,7 @@
   "commands": [
     {
       "id": "linux-system-packages",
-      "title": "Setup \u00b7 System Packages",
+      "title": "Setup · System Packages",
       "run": "apt-get update -qq && apt-get install -y -qq --no-install-recommends libsqlite3-dev > /dev/null",
       "before": [
         "linux-debug",
@@ -78,20 +162,14 @@
       ]
     },
     {
-      "id": "layer-guards",
-      "title": "Quality \u00b7 Layering & Scripts",
-      "run": "command -v python3 > /dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null; }; python3 -B Scripts/check-layers.py && python3 -B Scripts/test-layers.py",
-      "os": "linux"
-    },
-    {
       "id": "dependency-audit",
-      "title": "Quality \u00b7 Declared Dependencies",
+      "title": "Quality · Declared Dependencies",
       "run": "Scripts/dependency-audit.sh",
       "os": "macOS"
     },
     {
       "id": "mutation",
-      "title": "Verification \u00b7 Mutation (litmus)",
+      "title": "Verification · Mutation (litmus)",
       "os": "macOS",
       "cadence": [
         "nightly",
@@ -110,7 +188,7 @@
     },
     {
       "id": "fuzz",
-      "title": "Verification \u00b7 Fuzzing (libFuzzer + ASan)",
+      "title": "Verification · Fuzzing (libFuzzer + ASan)",
       "run": "Fuzz/ci.sh",
       "os": "linux",
       "cadence": [
@@ -120,7 +198,7 @@
     },
     {
       "id": "benchmarks",
-      "title": "Verification \u00b7 Benchmarks (vs previous commit)",
+      "title": "Verification · Benchmarks (vs previous commit)",
       "os": "macOS",
       "cadence": [
         "push",
