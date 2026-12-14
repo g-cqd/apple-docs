@@ -5,11 +5,23 @@ import Foundation
 /// secondary origins (`api.github.com`, `raw.githubusercontent.com`, `swift.org`, etc.) each get
 /// an independent polite bucket in a bounded LRU map.
 public actor HostRateLimiter {
+    /// Rate and burst configuration for a primary or secondary host bucket.
+    public struct BucketPolicy: Sendable {
+        public let rate: Double
+        public let burst: Int
+
+        public init(rate: Double, burst: Int? = nil) {
+            self.rate = max(0.001, rate)
+            self.burst = max(1, burst ?? max(1, Int(rate)))
+        }
+    }
+
     private let primaryHosts: Set<String>
     private let primaryBucket: RequestRateLimiter
     private let secondaryRate: Double
     private let secondaryBurst: Int
     private let maxBuckets: Int
+    private let clock: RequestRateLimiter.PacerClock
     private var order: [String] = []
     private var buckets: [String: RequestRateLimiter] = [:]
 
@@ -21,14 +33,32 @@ public actor HostRateLimiter {
         secondaryBurst: Int = 10,
         maxBuckets: Int = 256
     ) {
+        self.init(
+            primaryHosts: primaryHosts,
+            primary: BucketPolicy(rate: primaryRate, burst: primaryBurst),
+            secondary: BucketPolicy(rate: secondaryRate, burst: secondaryBurst),
+            maxBuckets: maxBuckets,
+            clock: .continuous
+        )
+    }
+
+    public init(
+        primaryHosts: Set<String> = ["developer.apple.com", "docs-assets.developer.apple.com"],
+        primary: BucketPolicy,
+        secondary: BucketPolicy,
+        maxBuckets: Int = 256,
+        clock: RequestRateLimiter.PacerClock = .continuous
+    ) {
         self.primaryHosts = Set(primaryHosts.map { $0.lowercased() })
         self.primaryBucket = RequestRateLimiter(
-            requestsPerSecond: primaryRate,
-            burst: primaryBurst ?? max(1, Int(primaryRate))
+            requestsPerSecond: primary.rate,
+            burst: primary.burst,
+            clock: clock
         )
-        self.secondaryRate = max(0.001, secondaryRate)
-        self.secondaryBurst = max(1, secondaryBurst)
+        self.secondaryRate = secondary.rate
+        self.secondaryBurst = secondary.burst
         self.maxBuckets = max(1, maxBuckets)
+        self.clock = clock
     }
 
     /// Waits on the bucket governing `url`'s hostname.
@@ -47,7 +77,11 @@ public actor HostRateLimiter {
             order.append(host)
             return existing
         }
-        let created = RequestRateLimiter(requestsPerSecond: secondaryRate, burst: secondaryBurst)
+        let created = RequestRateLimiter(
+            requestsPerSecond: secondaryRate,
+            burst: secondaryBurst,
+            clock: clock
+        )
         buckets[host] = created
         order.append(host)
         if order.count > maxBuckets {

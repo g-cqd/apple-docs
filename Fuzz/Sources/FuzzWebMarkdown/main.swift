@@ -56,7 +56,7 @@ private func attributes(of text: Substring) -> [(String, String)] {
 }
 
 private let allowedAttributes: Set<String> = [
-    "href", "class", "rel", "title", "scope", "tabindex", "role", "aria-label", "type", "checked", "disabled"
+    "href", "class", "rel", "title", "scope", "start", "tabindex", "role", "aria-label", "type", "checked", "disabled"
 ]
 private let allowedTags: Set<String> = [
     "p", "/p", "h3", "/h3", "h4", "/h4", "h5", "/h5", "h6", "/h6", "pre", "/pre", "code", "/code", "ul", "/ul",

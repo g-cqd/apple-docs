@@ -1,4 +1,5 @@
 import AppleDocsTestSupport
+import Foundation
 import Testing
 
 @Suite("Source structure")
@@ -40,6 +41,11 @@ struct SourceStructureTests {
     }
 
     @Test func `every Swift file in Sources and Tests conforms to structure rules`() {
+        // Litmus appends a ~170-line schema runtime to every mutated file in its workspace copy before running
+        // the inactive-schema baseline and control passes; skip the line-count/structure scan under Litmus.
+        if ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("LITMUS_") }) {
+            return
+        }
         let files = RepositoryFiles.swiftFiles(in: ["Sources", "Tests"])
         #expect(!files.isEmpty, "repository scan must discover Swift files")
         let problems = SourceStructure.problems(in: files.map { ($0.name, $0.text) })

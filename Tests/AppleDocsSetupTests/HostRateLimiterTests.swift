@@ -5,42 +5,38 @@ import Testing
 @Suite("Host-bucketed rate limiter (Bun lib/per-host-rate-limiter.js)")
 struct HostRateLimiterTests {
     @Test func `throttles secondary hosts politely while leaving the primary host at full rate`() async {
+        let clock = ManualPacerClock()
         let limiter = HostRateLimiter(
             primaryHosts: ["developer.apple.com"],
-            primaryRate: 500,
-            primaryBurst: 10,
-            secondaryRate: 50,
-            secondaryBurst: 1
+            primary: HostRateLimiter.BucketPolicy(rate: 500, burst: 10),
+            secondary: HostRateLimiter.BucketPolicy(rate: 50, burst: 1),
+            clock: clock.pacerClock
         )
-        let clock = ContinuousClock()
-        let start = clock.now
         for _ in 0 ..< 8 {
             await limiter.acquire(url: "https://developer.apple.com/tutorials/data/documentation/swiftui.json")
         }
-        #expect(clock.now - start < .milliseconds(25))
+        #expect(clock.sleeps.isEmpty)
 
-        let secondaryStart = clock.now
         for _ in 0 ..< 5 {
             await limiter.acquire(url: "https://raw.githubusercontent.com/swiftlang/swift-evolution/main/x.md")
         }
-        #expect(clock.now - secondaryStart >= .milliseconds(75))
+        #expect(clock.sleeps == Array(repeating: .milliseconds(20), count: 4))
+        #expect(clock.totalSlept == .milliseconds(80))
     }
 
     @Test func `distinct secondary hosts have independent buckets`() async {
+        let clock = ManualPacerClock()
         let limiter = HostRateLimiter(
             primaryHosts: [],
-            primaryRate: 500,
-            primaryBurst: 10,
-            secondaryRate: 20,
-            secondaryBurst: 2
+            primary: HostRateLimiter.BucketPolicy(rate: 500, burst: 10),
+            secondary: HostRateLimiter.BucketPolicy(rate: 20, burst: 2),
+            clock: clock.pacerClock
         )
-        let clock = ContinuousClock()
-        let start = clock.now
         await limiter.acquire(url: "https://api.github.com/repos/a/b")
         await limiter.acquire(url: "https://api.github.com/repos/a/c")
         await limiter.acquire(url: "https://www.swift.org/documentation")
         await limiter.acquire(url: "https://www.swift.org/getting-started")
-        #expect(clock.now - start < .milliseconds(25))
+        #expect(clock.sleeps.isEmpty)
     }
 
     @Test func `UpstreamHTTPClient passes custom headers through to the transport`() async throws {

@@ -14,9 +14,11 @@ struct WebMarkdownFuzzRegressionTests {
         #expect(WebDocPath.href("a/b c?d#e") == "/docs/a/b%20c%3Fd%23e/")
     }
 
-    /// libFuzzer crash-a8a34627: `[](swibtui/view oneiew)` — the target lands percent-encoded in a quoted href.
+    /// libFuzzer crash-a8a34627: `[](swibtui/view oneiew)` — the target lands percent-encoded in a quoted href,
+    /// and ordered lists starting at `2.` emit `<ol start="2">` with only allowlisted attributes.
     @Test func `markdown links keep targets inside the href attribute`() {
         let html = WebHTMLRenderer.renderMarkdownFragment("2.  [](swibtui/view oneiew)")
+        #expect(html.contains(#"<ol start="2">"#))
         #expect(html.contains(#"<a href="/docs/swibtui/view%20oneiew/">"#))
     }
 
