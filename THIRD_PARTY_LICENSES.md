@@ -9,30 +9,37 @@ carry the same list as a CycloneDX SBOM (`*.sbom.cdx.json`).
 
 | Package | Version | Revision | Direct | License | Source |
 | --- | --- | --- | --- | --- | --- |
-| `abysm` | 0.1.1 | `4d7c546925e2` | yes | MIT | <https://github.com/g-cqd/Abysm.git> |
-| `aemi` | 0.1.5 | `426f69033f6c` | yes | MIT | <https://github.com/g-cqd/Aemi.git> |
-| `aemihmmml` | 0.1.2 | `e4046a56e30a` | yes | MIT | <https://github.com/g-cqd/AemiHMMML.git> |
-| `aemihtml` | 0.1.1 | `f87925877253` | yes | MIT | <https://github.com/g-cqd/AemiHTML.git> |
-| `aemihttp` | 0.1.5 | `4eecffe706fd` | yes | MIT | <https://github.com/g-cqd/AemiHTTP.git> |
-| `aemijson` | 0.2.5 | `00ee8a5cb333` | yes | MIT | <https://github.com/g-cqd/AemiJSON.git> |
-| `aemimarkdown` | 0.1.1 | `01b86699e49e` | yes | MIT | <https://github.com/g-cqd/AemiMarkdown.git> |
-| `aemimcp` | 0.1.1 | `6d920ece0fe4` | yes | MIT | <https://github.com/g-cqd/AemiMCP.git> |
-| `aemimermaid` | 0.1.1 | `84761fdf76bb` | no | MIT | <https://github.com/g-cqd/AemiMermaid.git> |
-| `aemiprotobuf` | 0.1.2 | `0babea58d134` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
-| `aemiregex` | 0.1.1 | `37632748ffa8` | yes | MIT | <https://github.com/g-cqd/AemiRegex.git> |
-| `aemisearch` | 0.2.1 | `8f5eab8df8ae` | yes | MIT | <https://github.com/g-cqd/AemiSearch.git> |
-| `aemitextui` | 0.1.0 | `aebc2c634136` | no | MIT | <https://github.com/g-cqd/AemiTextUI.git> |
-| `aemiurl` | 0.1.1 | `de04378bf3fd` | yes | MIT | <https://github.com/g-cqd/AemiURL.git> |
-| `obfuscation` | 0.1.1 | `0dcb369834be` | yes | MIT | <https://github.com/g-cqd/Obfuscation.git> |
+| `abysm` | 0.1.2 | `89803faeedd5` | yes | MIT | <https://github.com/g-cqd/Abysm.git> |
+| `aemi` | 0.1.8 | `e9da48d3d816` | yes | MIT | <https://github.com/g-cqd/Aemi.git> |
+| `aemihmmml` | 0.1.3 | `61e99b6b5cb7` | yes | MIT | <https://github.com/g-cqd/AemiHMMML.git> |
+| `aemihtml` | 0.1.4 | `a11d6db50889` | yes | MIT | <https://github.com/g-cqd/AemiHTML.git> |
+| `aemihttp` | 0.1.10 | `79e9dd73182b` | yes | MIT | <https://github.com/g-cqd/AemiHTTP.git> |
+| `aemijson` | 0.2.9 | `eaa5f84bbc61` | yes | MIT | <https://github.com/g-cqd/AemiJSON.git> |
+| `aemimarkdown` | 0.1.2 | `5057cfdca5e3` | yes | MIT | <https://github.com/g-cqd/AemiMarkdown.git> |
+| `aemimcp` | 0.1.2 | `cd7d7e9e2ed8` | yes | MIT | <https://github.com/g-cqd/AemiMCP.git> |
+| `aemimermaid` | 0.1.2 | `5ae365695fbf` | no | MIT | <https://github.com/g-cqd/AemiMermaid.git> |
+| `aemiprotobuf` | 0.1.3 | `0429f5147888` | yes | MIT | <https://github.com/g-cqd/AemiProtobuf.git> |
+| `aemiregex` | 0.1.2 | `9fd96954b941` | yes | MIT | <https://github.com/g-cqd/AemiRegex.git> |
+| `aemisearch` | 0.2.4 | `773938c17a63` | yes | MIT | <https://github.com/g-cqd/AemiSearch.git> |
+| `aemitextui` | 0.1.1 | `6dc0697b35e7` | no | MIT | <https://github.com/g-cqd/AemiTextUI.git> |
+| `aemiurl` | 0.1.2 | `6cd218667a06` | yes | MIT | <https://github.com/g-cqd/AemiURL.git> |
+| `analyzerkit` | — | `8e316a4e9bd2` | yes | MIT | <https://github.com/g-cqd/AnalyzerKit.git> |
+| `contracts` | 0.1.1 | `57d69b55ef2a` | no | MIT | <https://github.com/g-cqd/Contracts.git> |
+| `indexstore-db` | — | `0390867818c2` | no | Apache-2.0 WITH Swift-exception | <https://github.com/swiftlang/indexstore-db.git> |
+| `obfuscation` | 0.1.2 | `81ce744f94de` | yes | MIT | <https://github.com/g-cqd/Obfuscation.git> |
+| `projectkit` | 0.1.0 | `684036a8413e` | no | MIT | <https://github.com/g-cqd/ProjectKit.git> |
 | `swift-argument-parser` | 1.8.2 | `6a52f3251125` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-argument-parser.git> |
 | `swift-asn1` | 1.7.6 | `811e7af3a182` | no | Apache-2.0 | <https://github.com/apple/swift-asn1.git> |
 | `swift-certificates` | 1.22.0 | `64101f485948` | no | Apache-2.0 | <https://github.com/apple/swift-certificates.git> |
-| `swift-collections` | 1.7.7 | `1fafba0208bc` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-collections.git> |
+| `swift-collections` | 1.7.6 | `88754449ab76` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-collections.git> |
 | `swift-crypto` | 5.2.0 | `b0b1963823fe` | yes | Apache-2.0 | <https://github.com/apple/swift-crypto.git> |
 | `swift-distributed-tracing` | 1.8.0 | `d9acf0253296` | no | Apache-2.0 | <https://github.com/apple/swift-distributed-tracing.git> |
+| `swift-lmdb` | — | `7f4ee9451099` | no | NOASSERTION | <https://github.com/swiftlang/swift-lmdb.git> |
 | `swift-log` | 1.18.0 | `a8e21d20ba39` | no | Apache-2.0 | <https://github.com/apple/swift-log.git> |
 | `swift-metrics` | 2.13.1 | `5da0b6ea2a89` | no | Apache-2.0 | <https://github.com/apple/swift-metrics.git> |
 | `swift-service-context` | 1.5.1 | `853ba3d9ce78` | no | Apache-2.0 | <https://github.com/apple/swift-service-context.git> |
-| `swift-subprocess` | 1.0.3 | `dda3085728cb` | yes | Apache-2.0 | <https://github.com/swiftlang/swift-subprocess.git> |
-| `swift-syntax` | 604.0.0 | `050f1a346fbb` | no | Apache-2.0 WITH Swift-exception | <https://github.com/swiftlang/swift-syntax.git> |
-| `swift-system` | 1.9.1 | `97add3185a40` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-system.git> |
+| `swift-subprocess` | 1.0.2 | `dbe21bd7dfd4` | yes | Apache-2.0 | <https://github.com/swiftlang/swift-subprocess.git> |
+| `swift-syntax` | 604.0.0 | `050f1a346fbb` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/swiftlang/swift-syntax.git> |
+| `swift-system` | 1.9.0 | `640e5755b582` | yes | Apache-2.0 WITH Swift-exception | <https://github.com/apple/swift-system.git> |
+
+No license could be read for: `swift-lmdb`.
