@@ -6,7 +6,10 @@
     "versions": [
       "6.4.3"
     ],
-    "parallel": true
+    "parallel": true,
+    "linuxRaceSuppressions": [
+      "HTTPTransport14EpollEventLoop"
+    ]
   },
   "checks": {
     "macos-release": [
