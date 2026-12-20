@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.3 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@06837b8b50d19619115d4ad3bb63515845df5f44 # v0.1.11
+        uses: g-cqd/swift-ci/setup-swift@83acce2bfecbdc98a5265272a453ebb542af4ad2 # v0.1.11
         with:
           swift-version: "6.4.3"
 
@@ -278,7 +278,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup · Swift 6.4.3 via swiftly
-        uses: g-cqd/swift-ci/setup-swift@06837b8b50d19619115d4ad3bb63515845df5f44 # v0.1.11
+        uses: g-cqd/swift-ci/setup-swift@83acce2bfecbdc98a5265272a453ebb542af4ad2 # v0.1.11
         with:
           swift-version: "6.4.3"
 
