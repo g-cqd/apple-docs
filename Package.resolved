@@ -1,5 +1,5 @@
 {
-  "originHash" : "ac60e7dae4289eb8bfd17b1824c33a47eb3b3ec08f147e4f2af812db1b49cd6a",
+  "originHash" : "c4ceb4d82ed7c55c1a43ebbd2c07cfe1ebd41491201979bbbc2ca551fb12a92c",
   "pins" : [
     {
       "identity" : "abysm",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTTP.git",
       "state" : {
-        "revision" : "79e9dd73182bc617742ef597d42f1ffe3a97ffce",
-        "version" : "0.1.10"
+        "revision" : "5da44de9c8657080be29eb7d84278edc85e130d6",
+        "version" : "0.1.11"
       }
     },
     {
@@ -140,8 +140,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Contracts.git",
       "state" : {
-        "revision" : "57d69b55ef2a5858f6d96f164831e82731cd8975",
-        "version" : "0.1.1"
+        "revision" : "8c59e90a7572a20366a5f74de52eee77716fc737",
+        "version" : "0.2.8"
       }
     },
     {
@@ -193,8 +193,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-certificates.git",
       "state" : {
-        "revision" : "64101f4859486cba9480e325a1faeac9343a1300",
-        "version" : "1.22.0"
+        "revision" : "a102c24bf341dccda049ee9123036bd6331c30c4",
+        "version" : "1.23.1"
       }
     },
     {
