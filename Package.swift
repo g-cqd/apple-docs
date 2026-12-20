@@ -29,7 +29,7 @@ let libProducts = [
 
 let package = Package(
     name: "apple-docs",
-    platforms: [.macOS("15.6")],
+    platforms: [.macOS(.v15)],
     products: [
         .executable(name: "apple-docs", targets: ["apple-docs"]),
         .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"])
@@ -37,7 +37,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.10"),
         .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.9"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.2"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.4"),
         .package(url: "https://github.com/g-cqd/AemiSearch.git", from: "0.2.4"),
         .package(url: "https://github.com/g-cqd/AemiHTML.git", from: "0.1.4"),
         .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.1.2"),
@@ -45,7 +45,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/AemiHMMML.git", from: "0.1.3"),
         .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.3"),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.2"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.12"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.13"),
         .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "e5c987cdf385325ba09d9798678adbb4e55d3554"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.2"),
