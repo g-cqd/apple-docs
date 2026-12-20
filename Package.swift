@@ -45,7 +45,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/AemiHMMML.git", from: "0.1.3"),
         .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.3"),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.2"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.11"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.12"),
         .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "e5c987cdf385325ba09d9798678adbb4e55d3554"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.2"),
