@@ -77,23 +77,30 @@ public final class RemoteMCPClient: Sendable {
         }
     }
 
-    /// Reads an MCP resource URI (`apple-docs://...`) via `resources/read`.
-    public func readResource(uri: String) async throws(RemoteClientError) -> JSONValue {
-        let id = nextRequestID()
+    private func sendRPC(
+        method: String,
+        params: OrderedDictionary<String, JSONValue>,
+        errorContext: String
+    ) async throws(RemoteClientError) -> JSONValue {
         let rpc: OrderedDictionary<String, JSONValue> = [
             "jsonrpc": .string("2.0"),
-            "id": .int(id),
-            "method": .string("resources/read"),
-            "params": .object(["uri": .string(uri)])
+            "id": .int(nextRequestID()),
+            "method": .string(method),
+            "params": .object(params)
         ]
         let response = try await postJSON(url: mcpEndpointURL, payload: .object(rpc))
         if let err = response["error"], err != .null {
-            throw .protocolError(err["message"]?.stringValue ?? "remote resources/read error")
+            throw .protocolError(err["message"]?.stringValue ?? "remote \(errorContext) error")
         }
         guard let result = response["result"] else {
-            throw .protocolError("missing result in remote resources/read response")
+            throw .protocolError("missing result in remote \(errorContext) response")
         }
         return result
+    }
+
+    /// Reads an MCP resource URI (`apple-docs://...`) via `resources/read`.
+    public func readResource(uri: String) async throws(RemoteClientError) -> JSONValue {
+        try await sendRPC(method: "resources/read", params: ["uri": .string(uri)], errorContext: "resources/read")
     }
 
     func nextRequestID() -> Int64 {
@@ -104,19 +111,11 @@ public final class RemoteMCPClient: Sendable {
         name: String,
         arguments: OrderedDictionary<String, JSONValue>
     ) async throws(RemoteClientError) -> JSONValue {
-        let rpc: OrderedDictionary<String, JSONValue> = [
-            "jsonrpc": .string("2.0"),
-            "id": .int(nextRequestID()),
-            "method": .string("tools/call"),
-            "params": .object(["name": .string(name), "arguments": .object(arguments)])
-        ]
-        let response = try await postJSON(url: mcpEndpointURL, payload: .object(rpc))
-        if let err = response["error"], err != .null {
-            throw .protocolError(err["message"]?.stringValue ?? "remote MCP error")
-        }
-        guard let result = response["result"] else {
-            throw .protocolError("missing result in remote MCP response")
-        }
+        let result = try await sendRPC(
+            method: "tools/call",
+            params: ["name": .string(name), "arguments": .object(arguments)],
+            errorContext: "MCP"
+        )
         if case .bool(true) = result["isError"] {
             throw .protocolError(Self.firstTextContent(in: result) ?? "remote tool returned error")
         }
