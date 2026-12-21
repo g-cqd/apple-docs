@@ -1,4 +1,5 @@
 public import AemiJSONCore
+import AemiKernel
 import AppleDocsCore
 import Foundation
 import HTTPClient
@@ -12,7 +13,7 @@ public final class RemoteMCPClient: Sendable {
     public let baseURL: String
     public let mcpEndpointURL: String
     let client: HTTPClient
-    private let cache: Mutex<[String: CacheEntry]>
+    private let cache: Lock<[String: CacheEntry]>
     private let cacheTTL: Duration
     private let maxCacheEntries: Int
     private let requestCounter: Atomic<Int64>
@@ -47,7 +48,7 @@ public final class RemoteMCPClient: Sendable {
         config.requestTimeout = .milliseconds(Int64(max(250, timeoutSeconds * 1_000)))
         config.maxRedirects = 3
         self.client = HTTPClient(configuration: config)
-        self.cache = Mutex([:])
+        self.cache = Lock([:])
         self.cacheTTL = .milliseconds(Int64(max(0, cacheTTLSeconds * 1_000)))
         self.maxCacheEntries = max(16, maxCacheEntries)
         self.requestCounter = Atomic(0)

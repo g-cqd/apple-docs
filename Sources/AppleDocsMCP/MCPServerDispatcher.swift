@@ -1,11 +1,11 @@
 public import AemiJSONCore
 public import AemiJSONRPC
+import AemiKernel
 import AemiMCP
 public import AppleDocsCommands
 import AppleDocsCore
 import Foundation
 import OrderedCollections
-import Synchronization
 
 /// Cross-platform MCP server dispatcher handling JSON-RPC 2.0 requests (`initialize`, `ping`,
 /// `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`)
@@ -156,7 +156,7 @@ public final class MCPServerDispatcher: Sendable {
 /// Holds the dispatcher's protocol server, which is made after the dispatcher's other members because its handlers call
 /// the dispatcher.
 private final class ProtocolServerSlot: Sendable {
-    private let slot = Mutex<MCPServer?>(nil)
+    private let slot = Lock<MCPServer?>(nil)
 
     func install(_ server: MCPServer) {
         slot.withLock { $0 = server }

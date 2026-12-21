@@ -1,6 +1,6 @@
 public import AemiHTTP
+import AemiKernel
 import AppleDocsCore
-import Synchronization
 
 /// In-process RED metrics (rate, errors, duration) for the HTTP servers, rendered in the Prometheus text
 /// exposition format (0.0.4).
@@ -30,7 +30,7 @@ public final class HTTPMetricsRegistry: HTTPMetrics, Sendable {
     }
 
     private let routes: [String]
-    private let state = Mutex(State())
+    private let state = Lock(State())
 
     /// - Parameter routes: path prefixes that become `route` labels (e.g. `/doc`, `/api/search`, `/`).
     public init(routes: [String]) {

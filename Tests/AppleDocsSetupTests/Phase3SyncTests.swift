@@ -1,10 +1,10 @@
+import AemiKernel
 import AppleDocsContent
 import AppleDocsCore
 import AppleDocsPipeline
 import AppleDocsSearch
 import AppleDocsSources
 import AppleDocsStorage
-import Synchronization
 import Testing
 
 @Suite("Phase 3: Upstream HTTP, 11 SourceAdapters, Rich DocC & Resumable SyncOrchestrator")
@@ -35,7 +35,7 @@ struct Phase3SyncTests {
             UpstreamFetchResponse(statusCode: 503),
             UpstreamFetchResponse(statusCode: 200, body: Array("ok".utf8), etag: "\"v1\"")
         ])
-        let sleepRecorder = Mutex<[Int]>([])
+        let sleepRecorder = Lock<[Int]>([])
         let client = UpstreamHTTPClient(
             transport: transport,
             policy: UpstreamHTTPClient.Policy(maxAttempts: 3) { seconds in
@@ -208,10 +208,10 @@ struct Phase3SyncTests {
 }
 
 private final class MockTransport: UpstreamHTTPTransport {
-    private let queue: Mutex<[UpstreamFetchResponse]>
+    private let queue: Lock<[UpstreamFetchResponse]>
 
     init(responses: [UpstreamFetchResponse]) {
-        self.queue = Mutex(responses)
+        self.queue = Lock(responses)
     }
 
     func fetch(_ request: UpstreamFetchRequest) async throws(SourceError) -> UpstreamFetchResponse {
@@ -222,10 +222,10 @@ private final class MockTransport: UpstreamHTTPTransport {
 }
 
 private final class MapTransport: UpstreamHTTPTransport {
-    private let routes: Mutex<[String: UpstreamFetchResponse]>
+    private let routes: Lock<[String: UpstreamFetchResponse]>
 
     init(routes: [String: UpstreamFetchResponse]) {
-        self.routes = Mutex(routes)
+        self.routes = Lock(routes)
     }
 
     func setRoute(_ url: String, response: UpstreamFetchResponse) {

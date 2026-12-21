@@ -1,6 +1,6 @@
+import AemiKernel
 import AppleDocsContent
 public import AppleDocsCore
-import Synchronization
 
 /// App Store Review Guidelines (`https://developer.apple.com/app-store/review/guidelines/` —
 /// Bun `sources/guidelines.js` + `apple/guidelines-parser.js`).
@@ -27,7 +27,7 @@ public final class GuidelinesAdapter: SourceAdapter, Sendable {
     }
 
     // @dl:disable -- SourceAdapter conformance properties
-    private let cached = Mutex<Snapshot?>(nil)
+    private let cached = Lock<Snapshot?>(nil)
     public init() {}
 
     public var kind: SourceKind { .guidelines }

@@ -1,7 +1,7 @@
+import AemiKernel
 import AppleDocsSetup
 public import AppleDocsStorage
 import Foundation
-import Synchronization
 
 /// Native in-process macOS SF Symbols pre-renderer: renders every indexed public and private SF Symbol
 /// across the full 9×3 weight×scale variant matrix (`ultralight…black` × `small|medium|large`) directly
@@ -197,8 +197,8 @@ public enum DarwinSFSymbolPrerenderer: Sendable {
             context: ScopeJobContext,
             workers: Int
         ) async -> ScopeOutcome {
-            let state = Mutex(ScopeOutcome())
-            let nextIdx = Mutex(0)
+            let state = Lock(ScopeOutcome())
+            let nextIdx = Lock(0)
             let pid = ProcessInfo.processInfo.processIdentifier
             await withTaskGroup(of: Void.self) { group in
                 for workerID in 0 ..< min(workers, names.count) {

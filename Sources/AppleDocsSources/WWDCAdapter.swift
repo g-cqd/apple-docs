@@ -1,6 +1,6 @@
+import AemiKernel
 public import AppleDocsCore
 import Foundation
-import Synchronization
 
 /// WWDC sessions: Apple video HTML pages (`2020+`) and ASCIIwwdc community transcripts (`1997-2019`)
 /// (Bun `sources/wwdc.js`).
@@ -18,7 +18,7 @@ public final class WWDCAdapter: SourceAdapter, Sendable {
         return Array(2020 ... max(2020, current))
     }
 
-    private let tracksByYear = Mutex<[Int: [String: String]]>([:])
+    private let tracksByYear = Lock<[Int: [String: String]]>([:])
 
     public init() {}
 

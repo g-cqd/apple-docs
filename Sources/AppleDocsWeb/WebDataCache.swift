@@ -1,4 +1,5 @@
 import AemiJSONCore
+import AemiKernel
 import AppleDocsCommands
 import AppleDocsContent
 import AppleDocsCore
@@ -7,7 +8,6 @@ import AppleDocsStorage
 import Crypto
 import Foundation
 import OrderedCollections
-import Synchronization
 
 /// Cached, Bun-compatible web data payloads (`/data/search/*`, `/data/frameworks/<slug>/tree.<hash>.json`).
 final class WebDataCache: Sendable {
@@ -31,7 +31,7 @@ final class WebDataCache: Sendable {
         var frameworkTreeOrder: [String] = []
     }
 
-    private let mutex = Mutex(State())
+    private let mutex = Lock(State())
     private let maxTrees = 64
 
     func searchArtifacts(using reader: CorpusReaderHandle) async throws -> SearchArtifacts {

@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Bun's cache stamp (`createStamper`): the corpus database's modification time, re-read at most every 5 s, so
 /// tool results cached before a re-sync stop matching once it lands. Monotonic time drives the refresh window.
@@ -11,7 +11,7 @@ final class CorpusStamp: Sendable {
 
     private let databasePath: String
     private let refreshInterval: Duration
-    private let state = Mutex(State())
+    private let state = Lock(State())
     private let clock = ContinuousClock()
 
     init(databasePath: String, refreshInterval: Duration = .seconds(5)) {

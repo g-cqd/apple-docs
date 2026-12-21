@@ -1,5 +1,5 @@
+import AemiKernel
 internal import HTTPZstd
-import Synchronization
 
 /// Transparent Zstandard (`zstd`) codec for compressed corpus section & raw payload blobs,
 /// supporting both raw Zstandard frames (RFC 8878) and trained shared dictionaries (`ZstdDictionary`
@@ -21,7 +21,7 @@ public enum ZstdCodec: Sendable {
     /// `snapshot_meta` key storing the optional trained section dictionary (Base64-encoded).
     public static let sectionDictionaryMetaKey = "sections_zstd_dict_b64"
 
-    private static let registeredDicts = Mutex<[UInt32: ZstdDictionary]>([:])
+    private static let registeredDicts = Lock<[UInt32: ZstdDictionary]>([:])
 
     /// Registers a trained `ZstdDictionary` for transparent decompression of dictionary-coded frames.
     /// Returns the dictionary's RFC 8878 dictionary ID (`0` if invalid/raw-content).

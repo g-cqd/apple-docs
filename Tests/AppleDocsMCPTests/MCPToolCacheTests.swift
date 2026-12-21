@@ -1,6 +1,6 @@
 import AemiJSONCore
+import AemiKernel
 import OrderedCollections
-import Synchronization
 import Testing
 
 @testable import AppleDocsMCP
@@ -8,7 +8,7 @@ import Testing
 @Suite("MCP tool result cache (Bun mcp/cache.js)")
 struct MCPToolCacheTests {
     @Test func `caches per tool and canonical arguments, evicts LRU, and keys on the corpus stamp`() throws {
-        let stamp = Mutex("1:100")
+        let stamp = Lock("1:100")
         let cache = MCPToolCache(sizes: ["read_doc": 2], stamp: { stamp.withLock { $0 } }, now: { 0 })
         let first = cache.key(tool: "read_doc", arguments: .object(["path": .string("a"), "page": .int(1)]))
         let reordered = cache.key(tool: "read_doc", arguments: .object(["page": .int(1), "path": .string("a")]))
@@ -31,7 +31,7 @@ struct MCPToolCacheTests {
     }
 
     @Test func `negative results expire after their TTL`() throws {
-        let clock = Mutex<UInt64>(0)
+        let clock = Lock<UInt64>(0)
         let cache = MCPToolCache(
             sizes: ["search_docs": 4],
             negativeTTLMilliseconds: 30_000,

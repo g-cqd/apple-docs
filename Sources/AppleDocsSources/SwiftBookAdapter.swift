@@ -1,5 +1,5 @@
+import AemiKernel
 public import AppleDocsCore
-import Synchronization
 
 /// The Swift Programming Language (`swiftlang/swift-book` `TSPL.docc/` — Bun `sources/swift-book.js`).
 // @dl:disable -- adapter header + SourceAdapter conformance properties
@@ -26,7 +26,7 @@ public final class SwiftBookAdapter: SourceAdapter, Sendable {
         var chapterKeysByName: [String: DocumentKey] = [:]
     }
 
-    let state = Mutex(State())
+    let state = Lock(State())
 
     public init() {}
 

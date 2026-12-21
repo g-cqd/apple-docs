@@ -1,7 +1,7 @@
 import AemiJSONCore
+import AemiKernel
 import AppleDocsOutput
 import OrderedCollections
-import Synchronization
 
 /// Per-tool LRU cache of projected tool results — a port of Bun's `mcp/cache.js`.
 ///
@@ -28,7 +28,7 @@ final class MCPToolCache: Sendable {
     private let negativeTTLMilliseconds: UInt64
     private let stamp: @Sendable () -> String
     private let now: @Sendable () -> UInt64
-    private let entries = Mutex<[String: OrderedDictionary<String, Entry>]>([:])
+    private let entries = Lock<[String: OrderedDictionary<String, Entry>]>([:])
 
     init(
         sizes: [String: Int] = defaultSizes,

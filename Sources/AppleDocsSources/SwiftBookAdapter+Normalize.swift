@@ -1,9 +1,9 @@
 import AemiJSONCore
+import AemiKernel
 import AppleDocsContent
 import AppleDocsCore
 import Foundation
 import OrderedCollections
-import Synchronization
 
 extension SwiftBookAdapter {
     func normalize(

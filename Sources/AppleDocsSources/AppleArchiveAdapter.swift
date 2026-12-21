@@ -1,8 +1,8 @@
-import AppleDocsContent
-public import AppleDocsCore
 /// Apple Developer Archive (`https://developer.apple.com/library/archive/navigation/library.json` —
 /// Bun `sources/apple-archive.js`).
-import Synchronization
+import AemiKernel
+import AppleDocsContent
+public import AppleDocsCore
 
 public final class AppleArchiveAdapter: SourceAdapter, Sendable {
     public static let libraryURL = "https://developer.apple.com/library/archive/navigation/library.json"
@@ -30,7 +30,7 @@ public final class AppleArchiveAdapter: SourceAdapter, Sendable {
     }
 
     // @dl:disable -- SourceAdapter conformance properties
-    private let catalog = Mutex<[String: GuideEntry]?>(nil)
+    private let catalog = Lock<[String: GuideEntry]?>(nil)
     public init() {}
 
     public var kind: SourceKind { .appleArchive }

@@ -35,17 +35,17 @@ let package = Package(
         .executable(name: "AppleDocsKernelsProbe", targets: ["AppleDocsKernelsProbe"])
     ] + libProducts,
     dependencies: [
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.13"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.9"),
-        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.5"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.14"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.12"),
+        .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.7"),
         .package(url: "https://github.com/g-cqd/AemiSearch.git", from: "0.2.6"),
         .package(url: "https://github.com/g-cqd/AemiHTML.git", from: "0.1.5"),
-        .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.3.1"),
+        .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.3.2"),
         .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.2"),
         .package(url: "https://github.com/g-cqd/AemiHMMML.git", from: "0.1.5"),
         .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.5"),
         .package(url: "https://github.com/g-cqd/AemiURL.git", from: "0.1.3"),
-        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.18"),
+        .package(url: "https://github.com/g-cqd/AemiHTTP.git", from: "0.1.19"),
         .package(url: "https://github.com/g-cqd/AnalyzerKit.git", revision: "114dee7636bc44b45cecabaf2dd0b7f8a6c074ac"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
         .package(url: "https://github.com/g-cqd/Abysm.git", from: "0.1.3"),
@@ -292,3 +292,16 @@ let package = Package(
         )
     ]
 )
+
+for t in package.targets
+where [
+    "AppleDocsCommands", "AppleDocsMCP", "AppleDocsMCPTests", "AppleDocsSetupDarwin", "AppleDocsSetupTests",
+    "AppleDocsSources", "AppleDocsStorage", "AppleDocsWeb"
+]
+.contains(t.name) {
+    if !t.dependencies.contains(where: {
+        if case .productItem(name: "AemiKernel", _, _, _) = $0 { true } else { false }
+    }) {
+        t.dependencies.append(.product(name: "AemiKernel", package: "Aemi"))
+    }
+}

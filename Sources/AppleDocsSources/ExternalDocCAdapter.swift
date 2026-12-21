@@ -1,8 +1,8 @@
 import AemiJSONCore
+import AemiKernel
 import AppleDocsContent
 public import AppleDocsCore
 import Foundation
-import Synchronization
 
 /// DocC archives Apple references from outside `developer.apple.com` — CareKit, Private Cloud Compute,
 /// Swift's DocC manual, plus any external HTTPS DocC destination in `technologies.json`
@@ -33,11 +33,11 @@ public final class ExternalDocCAdapter: SourceAdapter, Sendable {
     ]
     // @dl:enable
 
-    private let archives: Mutex<[String: Archive]>
+    private let archives: Lock<[String: Archive]>
 
     // @dl:disable -- SourceAdapter conformance properties
     public init() {
-        self.archives = Mutex(Dictionary(uniqueKeysWithValues: Self.curated.map { ($0.slug, $0) }))
+        self.archives = Lock(Dictionary(uniqueKeysWithValues: Self.curated.map { ($0.slug, $0) }))
     }
 
     public var kind: SourceKind { .externalDocC }
