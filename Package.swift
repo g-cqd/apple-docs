@@ -40,7 +40,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/AemiMCP.git", from: "0.1.5"),
         .package(url: "https://github.com/g-cqd/AemiSearch.git", from: "0.2.6"),
         .package(url: "https://github.com/g-cqd/AemiHTML.git", from: "0.1.5"),
-        .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.3.0"),
+        .package(url: "https://github.com/g-cqd/AemiMarkdown.git", from: "0.3.1"),
         .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.2"),
         .package(url: "https://github.com/g-cqd/AemiHMMML.git", from: "0.1.5"),
         .package(url: "https://github.com/g-cqd/AemiProtobuf.git", from: "0.1.5"),
