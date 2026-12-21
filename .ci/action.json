@@ -211,5 +211,11 @@
         ]
       }
     }
-  ]
+  ],
+  "hooks": {
+    "prePush": [
+      "quality",
+      "debug"
+    ]
+  }
 }
