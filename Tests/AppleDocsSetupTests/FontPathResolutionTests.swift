@@ -59,11 +59,13 @@ struct FontPathResolutionTests {
         let fontURL = fontDir.appendingPathComponent("SF-Mono-Regular.otf")
         try Data([0x4F, 0x54, 0x54, 0x4F]).write(to: fontURL)
 
-        let resolved = AssetRenderService.resolveFontFilePath(
-            storedPath: "fonts/extracted/sf-mono/SF-Mono-Regular.otf",
-            familyID: "sf-mono",
-            fileName: "SF-Mono-Regular.otf",
-            resourcesDirectory: root.path
+        let resolved = try #require(
+            AssetRenderService.resolveFontFilePath(
+                storedPath: "fonts/extracted/sf-mono/SF-Mono-Regular.otf",
+                familyID: "sf-mono",
+                fileName: "SF-Mono-Regular.otf",
+                resourcesDirectory: root.path
+            )
         )
         #expect(URL(fileURLWithPath: resolved).standardizedFileURL == fontURL.standardizedFileURL)
 
@@ -73,6 +75,30 @@ struct FontPathResolutionTests {
             fileName: "passwd",
             resourcesDirectory: root.path
         )
-        #expect(traversal == "../../etc/passwd")
+        #expect(traversal == nil)
+
+        let absoluteEscape = AssetRenderService.resolveFontFilePath(
+            storedPath: "/etc/passwd",
+            familyID: nil,
+            fileName: nil,
+            resourcesDirectory: root.path
+        )
+        #expect(absoluteEscape == nil)
+    }
+
+    @Test("hbViewArguments isolates user text via --text= and separates fontFilePath with -- (CWE-88)")
+    func hbViewArgumentsPreventOptionInjection() {
+        let args = AssetRenderService.hbViewArguments(
+            fontFilePath: "/srv/fonts/SF.otf",
+            text: "--output-file=/tmp/pwned.svg\0extra",
+            size: 48
+        )
+        #expect(args.contains("--text=--output-file=/tmp/pwned.svgextra"))
+        #expect(!args.contains("--output-file=/tmp/pwned.svg"))
+        guard let dashDash = args.firstIndex(of: "--") else {
+            Issue.record("expected -- option terminator")
+            return
+        }
+        #expect(args[dashDash + 1] == "/srv/fonts/SF.otf")
     }
 }

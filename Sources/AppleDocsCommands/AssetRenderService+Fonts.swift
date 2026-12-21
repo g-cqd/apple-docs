@@ -31,12 +31,16 @@ extension AssetRenderService {
             throw .ioFailure("Font file not found: \(fontID)")
         }
         let format = ((try? row.optionalText(at: 1)) ?? "").lowercased()
-        let filePath = resolveFontFilePath(
-            storedPath: storedPath,
-            familyID: try? row.optionalText(at: 2),
-            fileName: try? row.optionalText(at: 3),
-            resourcesDirectory: resourcesDirectory
-        )
+        guard
+            let filePath = resolveFontFilePath(
+                storedPath: storedPath,
+                familyID: try? row.optionalText(at: 2),
+                fileName: try? row.optionalText(at: 3),
+                resourcesDirectory: resourcesDirectory
+            )
+        else {
+            throw .pathEscapesRoot(path: storedPath)
+        }
         let mimeType =
             switch format {
                 case "ttf": "font/ttf"
@@ -70,20 +74,22 @@ extension AssetRenderService {
         else {
             throw SetupError.ioFailure("Unknown Apple font id '\(fontID)'.")
         }
-        let filePath = resolveFontFilePath(
-            storedPath: storedPath,
-            familyID: try? row.optionalText(at: 1),
-            fileName: try? row.optionalText(at: 2),
-            resourcesDirectory: resourcesDirectory
-        )
+        guard
+            let filePath = resolveFontFilePath(
+                storedPath: storedPath,
+                familyID: try? row.optionalText(at: 1),
+                fileName: try? row.optionalText(at: 2),
+                resourcesDirectory: resourcesDirectory
+            )
+        else {
+            throw SetupError.pathEscapesRoot(path: storedPath)
+        }
         #if os(macOS)
             return try DarwinFontRenderer.renderSVG(fontFilePath: filePath, text: text, pointSize: size)
         #else
-            let clamped = Int(max(8, min(size, 512)).rounded())
-            let safeText = String(text.prefix(256))
             let outcome = try await ScrubbedSubprocess.run(
                 executable: "hb-view",
-                arguments: ["--output-format=svg", "--font-size=\(clamped)", filePath, safeText]
+                arguments: hbViewArguments(fontFilePath: filePath, text: text, size: size)
             )
             guard outcome.exitCode == 0 else {
                 throw SetupError.commandFailed(tool: "hb-view", exitCode: outcome.exitCode, stderr: outcome.stderr)
@@ -92,14 +98,33 @@ extension AssetRenderService {
         #endif
     }
 
+    /// Builds hardened argv for `hb-view`, binding untrusted `text` via `--text=...` and separating
+    /// positional `fontFilePath` with `--` so user input such as `--output-file=/tmp/x` or
+    /// `--text-file=/etc/passwd` can never be parsed as a GLib option (CWE-88).
+    public static func hbViewArguments(fontFilePath: String, text: String, size: Double) -> [String] {
+        let clamped = Int(max(8, min(size, 512)).rounded())
+        let safeText = String(text.filter { $0 != "\0" }.prefix(256))
+        return [
+            "--output-format=svg",
+            "--font-size=\(clamped)",
+            "--text=\(safeText)",
+            "--",
+            fontFilePath
+        ]
+    }
+
     /// Resolves a stored `apple_font_files.file_path` (plus fallback `family_id`/`file_name`) to an
     /// existing font file on disk, preferring `resourcesDirectory` when relocated.
+    ///
+    /// When `resourcesDirectory` is supplied, fails closed (`nil`) if no contained candidate resolves
+    /// inside `resourcesDirectory` (CWE-22), preventing a hostile snapshot from pointing `file_path` at
+    /// arbitrary host paths.
     public static func resolveFontFilePath(
         storedPath: String,
         familyID: String? = nil,
         fileName: String? = nil,
         resourcesDirectory: String? = nil
-    ) -> String {
+    ) -> String? {
         let fm = FileManager.default
         if let resourcesDir = resourcesDirectory, !resourcesDir.isEmpty {
             for relative in candidateFontRelatives(
@@ -114,6 +139,7 @@ extension AssetRenderService {
                     return resolved
                 }
             }
+            return nil
         }
         return storedPath
     }

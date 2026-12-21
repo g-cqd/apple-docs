@@ -146,12 +146,14 @@ extension WebHTTPResponder {
                             default: true
                         }
                     guard include, seen.insert(fileName).inserted else { continue }
-                    let filePath = AssetRenderService.resolveFontFilePath(
-                        storedPath: storedPath,
-                        familyID: familyID,
-                        fileName: fileName,
-                        resourcesDirectory: resourcesDir
-                    )
+                    guard
+                        let filePath = AssetRenderService.resolveFontFilePath(
+                            storedPath: storedPath,
+                            familyID: familyID,
+                            fileName: fileName,
+                            resourcesDirectory: resourcesDir
+                        )
+                    else { continue }
                     if let data = try? BoundedFileReader.readData(atPath: filePath, maxBytes: 64 * 1_048_576) {
                         out.append(StoreZIPBuilder.Entry(name: fileName, data: Array(data)))
                     }
