@@ -99,13 +99,13 @@ struct MCPCanaryParityTests {
         defer { Task { await dispatcher.close() } }
 
         let http = MCPHTTPResponder(dispatcher: dispatcher, allowedOrigins: ["https://mcp.example"])
-        var opt = HTTPRequest(method: .options, scheme: "https", authority: "mcp", path: "/mcp")
+        var opt = HTTPRequest(method: .options, scheme: "http", authority: "127.0.0.1", path: "/mcp")
         _ = opt.headerFields.setValue("https://mcp.example", for: .origin)
         let optResp = await http.respond(to: opt, body: .collected([]), context: RequestContext())
         #expect(optResp.head.status == .noContent)
         #expect(optResp.head.headerFields[.accessControlAllowOrigin] == "https://mcp.example")
 
-        let getMcp = HTTPRequest(method: .get, scheme: "https", authority: "mcp", path: "/mcp")
+        let getMcp = HTTPRequest(method: .get, scheme: "http", authority: "127.0.0.1", path: "/mcp")
         let methodResp = await http.respond(to: getMcp, body: .collected([]), context: RequestContext())
         #expect(methodResp.head.status == .methodNotAllowed)
         #expect(methodResp.head.headerFields[.allow] == "POST, OPTIONS")
