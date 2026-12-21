@@ -131,7 +131,8 @@
             "AppleDocsCore"
           ]
         }
-      }
+      },
+      "declaredImports": true
     }
   },
   "release": {
@@ -151,7 +152,7 @@
   "commands": [
     {
       "id": "linux-system-packages",
-      "title": "Setup \u00b7 System Packages",
+      "title": "Setup · System Packages",
       "run": "apt-get update -qq && apt-get install -y -qq --no-install-recommends libsqlite3-dev > /dev/null",
       "before": [
         "linux-debug",
@@ -162,14 +163,8 @@
       ]
     },
     {
-      "id": "dependency-audit",
-      "title": "Quality \u00b7 Declared Dependencies",
-      "run": "Scripts/dependency-audit.sh",
-      "os": "macOS"
-    },
-    {
       "id": "mutation",
-      "title": "Verification \u00b7 Mutation (litmus)",
+      "title": "Verification · Mutation (litmus)",
       "os": "macOS",
       "cadence": [
         "nightly",
@@ -188,7 +183,7 @@
     },
     {
       "id": "fuzz",
-      "title": "Verification \u00b7 Fuzzing (libFuzzer + ASan)",
+      "title": "Verification · Fuzzing (libFuzzer + ASan)",
       "run": "Fuzz/ci.sh",
       "os": "linux",
       "cadence": [
@@ -198,7 +193,7 @@
     },
     {
       "id": "benchmarks",
-      "title": "Verification \u00b7 Benchmarks (vs previous commit)",
+      "title": "Verification · Benchmarks (vs previous commit)",
       "os": "macOS",
       "cadence": [
         "push",
