@@ -127,6 +127,20 @@ extension AssetRenderService {
     ) -> String? {
         let fm = FileManager.default
         if let resourcesDir = resourcesDirectory, !resourcesDir.isEmpty {
+            // If `storedPath` is already an absolute path inside `resourcesDir`, verify strict
+            // canonical containment (resolving symlinks) before accepting it (CWE-22).
+            if storedPath.hasPrefix("/") {
+                let rootPath = URL(fileURLWithPath: resourcesDir)
+                    .resolvingSymlinksInPath()
+                    .standardizedFileURL.path
+                let candidatePath = URL(fileURLWithPath: storedPath)
+                    .resolvingSymlinksInPath()
+                    .standardizedFileURL.path
+                let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+                if candidatePath.hasPrefix(prefix), fm.fileExists(atPath: candidatePath) {
+                    return candidatePath
+                }
+            }
             for relative in candidateFontRelatives(
                 storedPath: storedPath,
                 familyID: familyID,
