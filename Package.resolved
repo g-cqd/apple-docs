@@ -1,5 +1,5 @@
 {
-  "originHash" : "6195b36dc7f3ce429367de4d00c50dc03fa028be5167d1d4b3b1d38a24a3c994",
+  "originHash" : "8e1b32909f812b90a6e66d21d1fb5354df948cd9dc6747cac033c202a66cabc4",
   "pins" : [
     {
       "identity" : "abysm",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTTP.git",
       "state" : {
-        "revision" : "d6fccdbd631c1ad83e9584cbd9965ffc2eec637f",
-        "version" : "0.1.17"
+        "revision" : "017badd8d416c4b42c4b3c4ac00472bb7baac749",
+        "version" : "0.1.18"
       }
     },
     {
