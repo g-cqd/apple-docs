@@ -146,7 +146,7 @@ let package = Package(
         strictTarget(
             "AppleDocsSetupDarwin",
             [
-                "AppleDocsSetup", "AppleDocsStorage",
+                "AppleDocsCore", "AppleDocsSetup", "AppleDocsStorage",
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "HTTPDeflate", package: "AemiHTTP"),
                 .product(name: "Abysm", package: "Abysm", condition: .when(platforms: [.macOS])),
@@ -179,8 +179,8 @@ let package = Package(
         .target(
             name: "AppleDocsMCP",
             dependencies: [
-                "AppleDocsCommands", "AppleDocsCore", "AppleDocsOutput", "AppleDocsSearch", "AppleDocsSetup",
-                "AppleDocsStorage",
+                "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsOutput", "AppleDocsSearch",
+                "AppleDocsSetup", "AppleDocsStorage",
                 .product(name: "AemiJSONCore", package: "AemiJSON"), .product(name: "AemiJSONRPC", package: "AemiJSON"),
                 .product(name: "AemiHTTP", package: "AemiHTTP"),
                 .product(name: "AemiMCP", package: "AemiMCP"), .product(name: "AemiMCPHTTP", package: "AemiMCP"),
@@ -278,7 +278,7 @@ let package = Package(
         strictTest(
             "AppleDocsWebTests",
             [
-                "AppleDocsCommands", "AppleDocsCore", "AppleDocsStorage", "AppleDocsWeb",
+                "AppleDocsCommands", "AppleDocsContent", "AppleDocsCore", "AppleDocsStorage", "AppleDocsWeb",
                 .product(name: "AemiHTTP", package: "AemiHTTP"), .product(name: "AemiJSONCore", package: "AemiJSON")
             ]
         ),
