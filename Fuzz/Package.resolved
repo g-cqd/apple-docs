@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMarkdown.git",
       "state" : {
-        "revision" : "92a0c3f418bc90156eb6aa86f94f05db4890f67a",
-        "version" : "0.2.1"
+        "revision" : "34de5fa5b875f29d7ce258eb0d7d5d7ac6d7c6ec",
+        "version" : "0.2.2"
       }
     },
     {
