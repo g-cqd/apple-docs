@@ -1,5 +1,5 @@
 {
-  "originHash" : "b3c187174caab7f174c72e5fb1d1dc8104c9daef400d264a1009f4f9b10493ed",
+  "originHash" : "5b4732124a73aa7fb448465fb6ac4a0e75348ddf3d955ccaaaeac6b1a3747c33",
   "pins" : [
     {
       "identity" : "abysm",
@@ -132,7 +132,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AnalyzerKit.git",
       "state" : {
-        "revision" : "b1d3bdbd3cca07d806fd57a6768e751652b1bb77"
+        "revision" : "7e532766cd8de3760981740e17233233b93ce6f5"
       }
     },
     {
